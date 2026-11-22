@@ -519,6 +519,7 @@ namespace NzbDrone.Core.IndexerSearch
 
         private async Task<List<DownloadDecision>> Dispatch(Func<IIndexer, Task<IList<ReleaseInfo>>> searchAction, SearchCriteriaBase criteriaBase)
         {
+            using var mappingTiming = SearchDiagnostics.BeginMapping(criteriaBase.SearchMode.ToString(), criteriaBase.SceneTitles?.Count ?? 0);
             var indexers = criteriaBase.InteractiveSearch ?
                 _indexerFactory.InteractiveSearchEnabled() :
                 _indexerFactory.AutomaticSearchEnabled();
@@ -532,7 +533,11 @@ namespace NzbDrone.Core.IndexerSearch
 
             var batch = await Task.WhenAll(tasks);
 
-            var reports = batch.SelectMany(x => x).ToList();
+            List<ReleaseInfo> reports;
+            using (SearchDiagnostics.Measure(SearchPhase.Aggregation))
+            {
+                reports = batch.SelectMany(x => x).ToList();
+            }
 
             _logger.ProgressDebug("Total of {0} reports were found for {1} from {2} indexers", reports.Count, criteriaBase, indexers.Count);
 
@@ -546,17 +551,22 @@ namespace NzbDrone.Core.IndexerSearch
                 _episodeService.UpdateLastSearchTime(criteriaBase.Episodes);
             }
 
-            return _makeDownloadDecision.GetSearchDecision(reports, criteriaBase).ToList();
+            using (SearchDiagnostics.Measure(SearchPhase.Eligibility))
+            {
+                return _makeDownloadDecision.GetSearchDecision(reports, criteriaBase).ToList();
+            }
         }
 
         private async Task<IList<ReleaseInfo>> DispatchIndexer(Func<IIndexer, Task<IList<ReleaseInfo>>> searchAction, IIndexer indexer, SearchCriteriaBase criteriaBase)
         {
+            using var indexerTiming = SearchDiagnostics.BeginIndexer(indexer.Definition.Id, indexer.Definition.Name);
             try
             {
                 return await searchAction(indexer);
             }
             catch (Exception ex)
             {
+                indexerTiming?.Fail(ex);
                 _logger.Error(ex, "Error while searching for {0}", criteriaBase);
             }
 

@@ -27,12 +27,17 @@ namespace NzbDrone.Core.Indexers
 
         public void Add(IEnumerable<IndexerRequest> request)
         {
+            Add(request, null, null);
+        }
+
+        public void Add(IEnumerable<IndexerRequest> request, bool? isTitleQuery, bool? isAlternateTitleQuery)
+        {
             if (request == null)
             {
                 return;
             }
 
-            _chains.Last().Add(new IndexerPageableRequest(request));
+            _chains.Last().Add(new IndexerPageableRequest(request, isTitleQuery, isAlternateTitleQuery));
         }
 
         public void AddToTier(int tierIndex, IEnumerable<IndexerRequest> request)

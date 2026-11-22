@@ -169,6 +169,7 @@ namespace Sonarr.Api.V3.Indexers
         }
 
         [HttpGet]
+        [InteractiveSearchDiagnostics]
         [Produces("application/json")]
         public async Task<List<ReleaseResource>> GetReleases(int? seriesId, int? episodeId, int? seasonNumber)
         {
@@ -189,8 +190,19 @@ namespace Sonarr.Api.V3.Indexers
         {
             try
             {
-                var decisions = await _releaseSearchService.EpisodeSearch(episodeId, true, true);
-                var prioritizedDecisions = _prioritizeDownloadDecision.PrioritizeDecisions(decisions);
+                List<DownloadDecision> decisions;
+                using (SearchDiagnostics.Measure(SearchPhase.Search))
+                {
+                    decisions = await _releaseSearchService.EpisodeSearch(episodeId, true, true);
+                }
+
+                List<DownloadDecision> prioritizedDecisions;
+                using (SearchDiagnostics.Measure(SearchPhase.Prioritization))
+                {
+                    prioritizedDecisions = _prioritizeDownloadDecision.PrioritizeDecisions(decisions);
+                }
+
+                using var responseTiming = SearchDiagnostics.Measure(SearchPhase.ResponsePreparation);
 
                 return MapDecisions(prioritizedDecisions);
             }
@@ -209,8 +221,19 @@ namespace Sonarr.Api.V3.Indexers
         {
             try
             {
-                var decisions = await _releaseSearchService.SeasonSearch(seriesId, seasonNumber, false, false, true, true);
-                var prioritizedDecisions = _prioritizeDownloadDecision.PrioritizeDecisions(decisions);
+                List<DownloadDecision> decisions;
+                using (SearchDiagnostics.Measure(SearchPhase.Search))
+                {
+                    decisions = await _releaseSearchService.SeasonSearch(seriesId, seasonNumber, false, false, true, true);
+                }
+
+                List<DownloadDecision> prioritizedDecisions;
+                using (SearchDiagnostics.Measure(SearchPhase.Prioritization))
+                {
+                    prioritizedDecisions = _prioritizeDownloadDecision.PrioritizeDecisions(decisions);
+                }
+
+                using var responseTiming = SearchDiagnostics.Measure(SearchPhase.ResponsePreparation);
 
                 return MapDecisions(prioritizedDecisions);
             }

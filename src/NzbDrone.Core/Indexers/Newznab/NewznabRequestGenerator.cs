@@ -431,14 +431,18 @@ namespace NzbDrone.Core.Indexers.Newznab
                     pageableRequests.Add(GetPagedRequests(MaxPages,
                         Settings.AnimeCategories,
                         "search",
-                        $"&q={NewsnabifyTitle(queryTitle)}+{searchCriteria.AbsoluteEpisodeNumber:00}"));
+                        $"&q={NewsnabifyTitle(queryTitle)}+{searchCriteria.AbsoluteEpisodeNumber:00}"),
+                        true,
+                        IsAlternateTitle(queryTitle, searchCriteria));
 
                     if (includeAnimeStandardFormatSearch && SupportsEpisodeSearch)
                     {
                         pageableRequests.Add(GetPagedRequests(MaxPages,
                             Settings.AnimeCategories,
                             "tvsearch",
-                            $"&q={NewsnabifyTitle(queryTitle)}&season={NewznabifySeasonNumber(searchCriteria.SeasonNumber)}&ep={searchCriteria.EpisodeNumber}"));
+                            $"&q={NewsnabifyTitle(queryTitle)}&season={NewznabifySeasonNumber(searchCriteria.SeasonNumber)}&ep={searchCriteria.EpisodeNumber}"),
+                            true,
+                            IsAlternateTitle(queryTitle, searchCriteria));
                     }
                 }
             }
@@ -464,7 +468,9 @@ namespace NzbDrone.Core.Indexers.Newznab
                     pageableRequests.Add(GetPagedRequests(MaxPages,
                         Settings.AnimeCategories,
                         "tvsearch",
-                        $"&q={NewsnabifyTitle(queryTitle)}&season={NewznabifySeasonNumber(searchCriteria.SeasonNumber)}"));
+                        $"&q={NewsnabifyTitle(queryTitle)}&season={NewznabifySeasonNumber(searchCriteria.SeasonNumber)}"),
+                        true,
+                        IsAlternateTitle(queryTitle, searchCriteria));
                 }
             }
 
@@ -487,7 +493,9 @@ namespace NzbDrone.Core.Indexers.Newznab
                     pageableRequests.Add(GetPagedRequests(MaxPages,
                         categories,
                         "search",
-                        $"&q={query}"));
+                        $"&q={query}"),
+                        true,
+                        null);
                 }
             }
 
@@ -531,7 +539,7 @@ namespace NzbDrone.Core.Indexers.Newznab
                     ids += "&tmdbid=" + searchCriteria.Series.TmdbId;
                 }
 
-                chain.Add(GetPagedRequests(MaxPages, categories, "tvsearch", ids + parameters));
+                chain.Add(GetPagedRequests(MaxPages, categories, "tvsearch", ids + parameters), false, false);
             }
             else
             {
@@ -540,35 +548,45 @@ namespace NzbDrone.Core.Indexers.Newznab
                     chain.Add(GetPagedRequests(MaxPages,
                         categories,
                         "tvsearch",
-                        $"&tvdbid={searchCriteria.Series.TvdbId}{parameters}"));
+                        $"&tvdbid={searchCriteria.Series.TvdbId}{parameters}"),
+                        false,
+                        false);
                 }
                 else if (includeImdbSearch)
                 {
                     chain.Add(GetPagedRequests(MaxPages,
                         categories,
                         "tvsearch",
-                        $"&imdbid={searchCriteria.Series.ImdbId}{parameters}"));
+                        $"&imdbid={searchCriteria.Series.ImdbId}{parameters}"),
+                        false,
+                        false);
                 }
                 else if (includeTvRageSearch)
                 {
                     chain.Add(GetPagedRequests(MaxPages,
                         categories,
                         "tvsearch",
-                        $"&rid={searchCriteria.Series.TvRageId}{parameters}"));
+                        $"&rid={searchCriteria.Series.TvRageId}{parameters}"),
+                        false,
+                        false);
                 }
                 else if (includeTvMazeSearch)
                 {
                     chain.Add(GetPagedRequests(MaxPages,
                         categories,
                         "tvsearch",
-                        $"&tvmazeid={searchCriteria.Series.TvMazeId}{parameters}"));
+                        $"&tvmazeid={searchCriteria.Series.TvMazeId}{parameters}"),
+                        false,
+                        false);
                 }
                 else if (includeTmdbSearch)
                 {
                     chain.Add(GetPagedRequests(MaxPages,
                         categories,
                         "tvsearch",
-                        $"&tmdbid={searchCriteria.Series.TmdbId}{parameters}"));
+                        $"&tmdbid={searchCriteria.Series.TmdbId}{parameters}"),
+                        false,
+                        false);
                 }
             }
         }
@@ -582,7 +600,9 @@ namespace NzbDrone.Core.Indexers.Newznab
                     chain.Add(GetPagedRequests(MaxPages,
                         Settings.Categories,
                         "tvsearch",
-                        $"&title={Uri.EscapeDataString(searchTerm)}{parameters}"));
+                        $"&title={Uri.EscapeDataString(searchTerm)}{parameters}"),
+                        true,
+                        IsAlternateTitle(searchTerm, searchCriteria));
                 }
             }
             else if (SupportsTvQuerySearch)
@@ -593,9 +613,23 @@ namespace NzbDrone.Core.Indexers.Newznab
                     chain.Add(GetPagedRequests(MaxPages,
                         Settings.Categories,
                         "tvsearch",
-                        $"&q={NewsnabifyTitle(queryTitle)}{parameters}"));
+                        $"&q={NewsnabifyTitle(queryTitle)}{parameters}"),
+                        true,
+                        IsAlternateTitle(queryTitle, searchCriteria));
                 }
             }
+        }
+
+        private static bool? IsAlternateTitle(string title, SearchCriteriaBase criteria)
+        {
+            var mainTitle = criteria.Series?.Title;
+            if (mainTitle.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            return !string.Equals(title, mainTitle, StringComparison.InvariantCultureIgnoreCase) &&
+                   !string.Equals(title, SearchCriteriaBase.GetCleanSceneTitle(mainTitle), StringComparison.InvariantCultureIgnoreCase);
         }
 
         private IEnumerable<IndexerRequest> GetPagedRequests(int maxPages, IEnumerable<int> categories, string searchType, string parameters)
