@@ -74,7 +74,10 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         {
             GivenRedirect(Magnet("udp://tracker.synthetic.invalid:6969/announce"));
             var error = Reject();
-            error.Message.Should().Contain("Reason=NoAllowedTrackers").And.Contain("PermittedTrackerCount=0").And.Contain("ElapsedMs=0");
+            error.Message.Should().Be("Magnet metadata could not be inspected. See logs for details.");
+            Diagnostic().Properties["Reason"].Should().Be("NoAllowedTrackers");
+            Diagnostic().Properties["PermittedTrackerCount"].Should().Be(0);
+            Diagnostic().Properties["ElapsedMs"].Should().Be(0);
             _resolver.Verify(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()), Times.Never());
             VerifyNoSubmission();
         }
@@ -92,7 +95,9 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         {
             GivenRedirect(Magnet(HttpTracker));
             GivenUnresolved(reason);
-            Reject().Message.Should().Contain("Reason=" + reason).And.Contain("Context=HttpRedirectToMagnet");
+            Reject().Message.Length.Should().BeLessThan(100);
+            Diagnostic().Properties["Reason"].Should().Be(reason.ToString());
+            Diagnostic().Properties["Context"].Should().Be("HttpRedirectToMagnet");
             VerifyNoSubmission();
         }
 
@@ -119,10 +124,41 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
 
             var error = Reject();
 
-            error.Message.Should().Contain("SlotWaitMs=17").And.Contain("DiscoveryMs=30001").And.Contain("StopMs=11000").And.Contain("TotalMs=41025");
-            error.Message.Should().Contain("PeerDiscoveryStats=Unavailable").And.Contain("PeakOpenConnectionsObserved=Unavailable");
+            error.Message.Should().Be("Magnet metadata resolution timed out. See logs for details.");
+            Diagnostic().FormattedMessage.Should().Contain("SlotWaitMs=17").And.Contain("DiscoveryMs=30001").And.Contain("StopMs=11000").And.Contain("TotalMs=41025");
+            Diagnostic().FormattedMessage.Should().Contain("PeerDiscoveryStats=Unavailable").And.Contain("PeakOpenConnectionsObserved=Unavailable");
             _target.Events.Single(x => x.Message.StartsWith("Magnet metadata inspection rejected", StringComparison.Ordinal))
                 .Properties["StageDiagnostics"].Should().Be(stages.ToString());
+            VerifySanitized(error);
+            VerifyNoSubmission();
+        }
+
+        [Test]
+        public void timeout_has_short_sidebar_text_and_complete_sanitized_warning_diagnostics()
+        {
+            GivenRedirect(Magnet(HttpTracker));
+            var stages = new MagnetMetadataDiagnostics
+            {
+                SlotWaitMs = int.MaxValue,
+                DiscoveryMs = 30001,
+                TotalMs = int.MaxValue,
+                Cleanup = "Succeeded"
+            };
+            _resolver.Setup(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(MagnetMetadataResolutionResult.Uninspectable(MagnetMetadataUninspectableReason.Timeout).WithDiagnostics(stages));
+
+            var error = Reject();
+
+            const string message = "Magnet metadata resolution timed out. See logs for details.";
+            error.Message.Should().Be(message);
+            var notification = _target.Events.Single(x => x.Properties.ContainsKey("Status"));
+            notification.FormattedMessage.Should().Be(message);
+            notification.FormattedMessage.Should().NotContain("Stages").And.NotContain("IndexerId");
+            var diagnostic = _target.Events.Single(x => x.Message.StartsWith("Magnet metadata inspection rejected", StringComparison.Ordinal));
+            diagnostic.Level.Should().Be(LogLevel.Warn);
+            diagnostic.Properties["Reason"].Should().Be("Timeout");
+            diagnostic.Properties["StageDiagnostics"].Should().Be(stages.ToString());
+            diagnostic.FormattedMessage.Should().Contain(stages.ToString());
             VerifySanitized(error);
             VerifyNoSubmission();
         }
@@ -132,7 +168,9 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         {
             GivenRedirect(Magnet(HttpTracker));
             _resolver.Setup(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>())).ReturnsAsync((MagnetMetadataResolutionResult)null);
-            Reject().Message.Should().Contain("Reason=Unspecified").And.Contain("StageDiagnostics=Unavailable").And.NotContain("Reason=EngineFailure").And.NotContain("Reason=Timeout");
+            Reject().Message.Should().Be("Magnet metadata could not be inspected. See logs for details.");
+            Diagnostic().Properties["Reason"].Should().Be("Unspecified");
+            Diagnostic().Properties["StageDiagnostics"].Should().Be("StageDiagnostics=Unavailable");
             VerifyNoSubmission();
         }
 
@@ -140,10 +178,12 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         public void identical_hash_with_different_tracker_lists_has_independent_categories()
         {
             GivenRedirect(Magnet("udp://tracker.synthetic.invalid:6969/announce"));
-            Reject().Message.Should().Contain("Reason=NoAllowedTrackers");
+            Reject();
+            Diagnostic().Properties["Reason"].Should().Be("NoAllowedTrackers");
             GivenRedirect(Magnet(HttpTracker));
             GivenUnresolved(MagnetMetadataUninspectableReason.NoPeers);
-            Reject().Message.Should().Contain("Reason=NoPeers");
+            Reject();
+            Diagnostic().Properties["Reason"].Should().Be("NoPeers");
             _resolver.Verify(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()), Times.Once());
             VerifyNoSubmission();
         }
@@ -156,7 +196,8 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
             scenario.Should().NotBeNullOrEmpty();
             GivenRedirect(Magnet(HttpTracker));
             GivenUnresolved(supplied);
-            Reject().Message.Should().Contain("Reason=" + supplied).And.NotContain("Reason=DnsFailure");
+            Reject();
+            Diagnostic().Properties["Reason"].Should().Be(supplied.ToString());
             VerifyNoSubmission();
         }
 
@@ -176,7 +217,7 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
             diagnostic.Properties["IndexerId"].Should().Be(42);
             diagnostic.Properties["PermittedTrackerCount"].Should().Be(1);
             Convert.ToInt64(diagnostic.Properties["ElapsedMs"]).Should().BeInRange(0, int.MaxValue);
-            error.Message.Should().Contain("IndexerId=42").And.Contain("PermittedTrackerCount=1");
+            error.Message.Should().Be("Magnet metadata could not be inspected. See logs for details.");
             VerifySanitized(error);
             VerifyNoSubmission();
         }
@@ -294,6 +335,11 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         private ReleaseDownloadException Reject()
         {
             return Assert.ThrowsAsync<ReleaseDownloadException>(() => _client.Download(Release(), _indexer.Object));
+        }
+
+        private LogEventInfo Diagnostic()
+        {
+            return _target.Events.Last(x => x.Message.StartsWith("Magnet metadata inspection rejected", StringComparison.Ordinal));
         }
 
         private void VerifyNoSubmission()

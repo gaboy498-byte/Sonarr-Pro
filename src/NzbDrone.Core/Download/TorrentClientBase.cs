@@ -7,6 +7,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Common.Http;
+using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Blocklisting;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download.FakeRelease;
@@ -353,7 +354,7 @@ namespace NzbDrone.Core.Download
             const string context = nameof(MagnetDownloadContext.HttpRedirectToMagnet);
             var stages = diagnostics?.ToString() ?? "StageDiagnostics=Unavailable";
 
-            _logger.Debug(
+            _logger.Warn(
                 "Magnet metadata inspection rejected: Reason={Reason}; Context={Context}; IndexerId={IndexerId}; PermittedTrackerCount={PermittedTrackerCount}; ElapsedMs={ElapsedMs}; Stages={StageDiagnostics}.",
                 category,
                 context,
@@ -362,15 +363,12 @@ namespace NzbDrone.Core.Download
                 elapsedMs,
                 stages);
 
-            return new ReleaseDownloadException(
-                remoteEpisode.Release,
-                "Magnet metadata could not be inspected after an HTTP redirect; the magnet was not submitted. Reason={0}; Context={1}; IndexerId={2}; PermittedTrackerCount={3}; ElapsedMs={4}; {5}.",
-                category,
-                context,
-                indexerId,
-                permittedTrackerCount,
-                elapsedMs,
-                stages);
+            var message = reason == MagnetMetadataUninspectableReason.Timeout
+                ? "Magnet metadata resolution timed out. See logs for details."
+                : "Magnet metadata could not be inspected. See logs for details.";
+            _logger.ProgressInfo(message);
+
+            return new ReleaseDownloadException(remoteEpisode.Release, message);
         }
 
         private void EnsureReleaseIsNotFake(RemoteEpisode remoteEpisode, byte[] torrentFile)

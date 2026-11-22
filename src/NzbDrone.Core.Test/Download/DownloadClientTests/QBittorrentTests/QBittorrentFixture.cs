@@ -247,7 +247,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
             Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
             Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromFile(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
 
-            ExceptionVerification.ExpectedWarns(0);
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]
@@ -336,8 +336,8 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
             var exception = Assert.ThrowsAsync<ReleaseDownloadException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
 
             Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-            exception.Message.Should().Contain("after an HTTP redirect");
-            ExceptionVerification.ExpectedWarns(0);
+            exception.Message.Should().Be("Magnet metadata resolution timed out. See logs for details.");
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [TestCase(MagnetMetadataUninspectableReason.NoPeers)]
@@ -360,7 +360,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
             Assert.ThrowsAsync<ReleaseDownloadException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
 
             Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-            ExceptionVerification.ExpectedWarns(0);
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]
@@ -423,7 +423,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
 
             Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
             Mocker.GetMock<IHttpClient>().Verify(s => s.GetAsync(It.IsAny<HttpRequest>()), Times.Exactly(2));
-            ExceptionVerification.ExpectedWarns(0);
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [Test]

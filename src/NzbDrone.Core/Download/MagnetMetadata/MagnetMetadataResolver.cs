@@ -233,12 +233,12 @@ namespace NzbDrone.Core.Download.MagnetMetadata
                 {
                     if (_logger.IsTraceEnabled)
                     {
-                        _logger.Trace("Magnet metadata resolution completed; Status={Status}; Stages={Stages}", status, diagnostics.ToString());
+                        _logger.Trace("Magnet metadata resolution completed; Status={ResolutionStatus}; Stages={Stages}", status, diagnostics.ToString());
                     }
                 }
                 else
                 {
-                    _logger.Debug("Magnet metadata resolution completed; Status={Status}; Reason={Reason}; Stages={Stages}", status, result?.Reason?.ToString() ?? "Unspecified", diagnostics.ToString());
+                    _logger.Debug("Magnet metadata resolution completed; Status={ResolutionStatus}; Reason={Reason}; Stages={Stages}", status, result?.Reason?.ToString() ?? "Unspecified", diagnostics.ToString());
                 }
             }
         }
