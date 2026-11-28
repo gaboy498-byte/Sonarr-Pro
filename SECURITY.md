@@ -12,6 +12,14 @@ For a private report, useful information includes the affected source commit, pl
 
 Do not direct custom-fork vulnerabilities to the official Sonarr maintainers by default. If a problem is independently confirmed in official Sonarr, follow that project's current security policy for the shared issue.
 
+## Magnet submission boundary
+
+The current branch delegates magnet metadata discovery to the configured client. Sonarr validates magnet identity and HTTP transport, but does not obtain the magnet's file list or contact its trackers/peers before submission. Direct, HTTP-redirected and HTTP-error fallback magnet routes share this policy.
+
+This removes pre-submission magnet content checks for executables, disguised executable filenames, scripts, password/archive bait and unusable contents. Client exclusions are not equivalent malware protection. Known executable HTTP payloads and suspicious executable transport targets remain blocked; `.torrent` parsing and applicable content inspection remain. Existing title/content-protection settings and the torrent file-list parse fail-open behavior are unchanged.
+
+For the tested qBittorrent path, an uncertain client add stops automatic magnet resubmission and does not create successful grab history or penalize the indexer. If the client accepted the add but its acknowledgement was lost, inspect the client before manually retrying. This is not an exactly-once delivery guarantee; existing torrent-file ambiguity behavior is unchanged. A known inherited TorrentBlackhole edge case can still swallow an add error when fake-release protection is disabled and an HTTP-only release redirects to a magnet; those guarantees must not be generalized to every torrent client. See [details and provenance](docs/MAGNET-DOWNLOADS.md).
+
 ## Dependency and release scope
 
 - v2026.10 is a source-only release. A local validated image is not a published GHCR package.

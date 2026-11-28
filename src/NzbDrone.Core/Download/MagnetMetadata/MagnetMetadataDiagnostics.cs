@@ -12,6 +12,14 @@ namespace NzbDrone.Core.Download.MagnetMetadata
         private int _peakHalfOpenConnections;
         private int _connectionObservationFailed;
 
+        public string ResolutionId { get; } = Guid.NewGuid().ToString("N");
+        public int? BudgetExpiredAtMs { get; internal set; }
+        public int? InternalStopWallMs { get; internal set; }
+        public string TrackerStats { get; internal set; } = "Unavailable";
+        public string TrackerHosts { get; internal set; } = "Unavailable";
+        public string PeerDiscoveryStats { get; internal set; } = "Unavailable";
+        public string MetadataProgress { get; internal set; } = "Unavailable";
+
         public int? SlotWaitMs { get; internal set; }
         public int? EngineInitMs { get; internal set; }
         public int? DiscoveryMs { get; internal set; }
@@ -86,7 +94,7 @@ namespace NzbDrone.Core.Download.MagnetMetadata
         public override string ToString()
         {
             return FormattableString.Invariant(
-                $"SlotWaitMs={Measured(SlotWaitMs)}; EngineInitMs={Measured(EngineInitMs)}; DiscoveryMs={Measured(DiscoveryMs)}; StopMs={Measured(StopMs)}; DisposeMs={Measured(DisposeMs)}; CleanupMs={Measured(CleanupMs)}; TotalMs={TotalMs}; PermittedTrackerCount={Measured(PermittedTrackerCount)}; CallerCancellationRequested={CallerCancellationRequested}; TimeoutCancellationRequested={TimeoutCancellationRequested}; CancellationObserved={CancellationObserved}; CancellationStage={CancellationStage}; ConnectionSamples={ConnectionSamples}; PeakOpenConnectionsObserved={Measured(PeakOpenConnectionsObserved)}; PeakHalfOpenConnectionsObserved={Measured(PeakHalfOpenConnectionsObserved)}; TrackerStats=Unavailable; PeerDiscoveryStats=Unavailable; MetadataProgress=Unavailable; MetadataDownloaded={MetadataDownloaded?.ToString() ?? "Unavailable"}; Cleanup={Cleanup}");
+                $"ResolutionId={ResolutionId}; SlotWaitMs={Measured(SlotWaitMs)}; EngineInitMs={Measured(EngineInitMs)}; DiscoveryMs={Measured(DiscoveryMs)}; MetadataCallMs={Measured(DiscoveryMs)}; BudgetExpiredAtMs={Measured(BudgetExpiredAtMs)}; InternalStopWallMs={Measured(InternalStopWallMs)}; StopMs={Measured(StopMs)}; DisposeMs={Measured(DisposeMs)}; CleanupMs={Measured(CleanupMs)}; TotalMs={TotalMs}; PermittedTrackerCount={Measured(PermittedTrackerCount)}; CallerCancellationRequested={CallerCancellationRequested}; TimeoutCancellationRequested={TimeoutCancellationRequested}; CancellationObserved={CancellationObserved}; CancellationStage={CancellationStage}; ConnectionSamples={ConnectionSamples}; PeakOpenConnectionsObserved={Measured(PeakOpenConnectionsObserved)}; PeakHalfOpenConnectionsObserved={Measured(PeakHalfOpenConnectionsObserved)}; TrackerStats={TrackerStats}; TrackerHosts={TrackerHosts}; PeerDiscoveryStats={PeerDiscoveryStats}; MetadataProgress={MetadataProgress}; MetadataDownloaded={MetadataDownloaded?.ToString() ?? "Unavailable"}; Cleanup={Cleanup}");
         }
     }
 }

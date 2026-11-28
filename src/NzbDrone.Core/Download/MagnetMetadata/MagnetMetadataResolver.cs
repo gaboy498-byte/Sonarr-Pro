@@ -25,7 +25,7 @@ namespace NzbDrone.Core.Download.MagnetMetadata
         private readonly Func<EngineSettings, MagnetMetadataDiagnostics, IMagnetMetadataEngine> _createEngine;
 
         public MagnetMetadataResolver(IConfigService configService, Logger logger)
-            : this(configService, logger, (settings, diagnostics) => new MetadataEngine(settings, diagnostics), ResolutionSlots)
+            : this(configService, logger, (settings, diagnostics) => new MagnetMetadataDiscoveryObserver(settings, diagnostics), ResolutionSlots)
         {
         }
 
@@ -76,7 +76,9 @@ namespace NzbDrone.Core.Download.MagnetMetadata
                 }
 
                 // Keep the existing timeout after acquisition: it does not bound slot wait or cleanup.
+                var budgetStarted = Stopwatch.GetTimestamp();
                 using var timeout = new CancellationTokenSource(ResolutionTimeout);
+                using var budgetObservation = timeout.Token.Register(() => diagnostics.BudgetExpiredAtMs = MagnetMetadataDiagnostics.ElapsedMs(budgetStarted));
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
                 var cacheDirectory = Path.Combine(Path.GetTempPath(), "sonarr-magnet-metadata", Guid.NewGuid().ToString("N"));
                 IMagnetMetadataEngine engine = null;
@@ -243,45 +245,6 @@ namespace NzbDrone.Core.Download.MagnetMetadata
             }
         }
 
-        private sealed class MetadataEngine : IMagnetMetadataEngine
-        {
-            private readonly ClientEngine _engine;
-            private readonly MagnetMetadataDiagnostics _diagnostics;
-
-            public MetadataEngine(EngineSettings settings, MagnetMetadataDiagnostics diagnostics)
-            {
-                _engine = new ClientEngine(settings);
-                _diagnostics = diagnostics;
-                _engine.StatsUpdate += ObserveConnections;
-            }
-
-            public Task StartAllAsync() => _engine.StartAllAsync();
-
-            public Task<ReadOnlyMemory<byte>> DownloadMetadataAsync(MagnetLink magnet, TorrentSettings settings, CancellationToken token)
-                => _engine.DownloadMetadataAsync(magnet, settings, token);
-
-            public Task StopAllAsync(TimeSpan timeout) => _engine.StopAllAsync(timeout);
-
-            public void Dispose()
-            {
-                _engine.StatsUpdate -= ObserveConnections;
-                _engine.Dispose();
-            }
-
-            private void ObserveConnections(object sender, StatsUpdateEventArgs args)
-            {
-                try
-                {
-                    _diagnostics.ObserveConnections(_engine.ConnectionManager.OpenConnections, _engine.ConnectionManager.HalfOpenConnections);
-                }
-                catch (Exception)
-                {
-                    // Observation must never interfere with the engine or expose its exception text.
-                    _diagnostics.ConnectionObservationFailed();
-                }
-            }
-        }
-
         public static MagnetLink CreateResolutionMagnet(MagnetLink originalMagnet)
         {
             var allowedTrackers = originalMagnet.AnnounceUrls
@@ -303,7 +266,13 @@ namespace NzbDrone.Core.Download.MagnetMetadata
                 CacheDirectory = cacheDirectory,
                 DhtEndPoint = null,
                 DiskCacheBytes = 0,
-                ListenEndPoints = new Dictionary<string, IPEndPoint>(),
+
+                // Without a bound endpoint MonoTorrent announces port=-1, which trackers may reject.
+                // Allocate a real port without accepting connections on an external interface.
+                ListenEndPoints = new Dictionary<string, IPEndPoint>
+                {
+                    ["ipv4"] = new IPEndPoint(IPAddress.Loopback, 0)
+                },
                 MaximumMetadataSize = MaximumMetadataSize
             }.ToSettings();
         }

@@ -21,6 +21,14 @@ The release is **source-only**: there are no attached application binaries or ve
 
 `(Any)` is only a display label. The API still stores `indexerIds: []`, meaning all indexers, including newly added ones, subject to the profile's other settings. Existing empty profiles need no edit or resave.
 
+## November 27 magnet handling update
+
+The current branch delegates magnet metadata discovery and peer connections to the configured download client. Valid direct magnets, HTTP-to-magnet redirects and existing HTTP-error fallback magnets no longer wait for Sonarr's metadata resolver before submission. HTTP URL/redirect checks, executable-response rejection and applicable `.torrent` file inspection remain.
+
+**Security tradeoff:** Sonarr cannot inspect a magnet's file list before submission. qBittorrent's executable exclusions are not equivalent protection against every malicious payload. The correlated diagnostic reports `Inspection=DelegatedToDownloadClient`, not `VerifiedClean`.
+
+See [magnet submission and security boundaries](docs/MAGNET-DOWNLOADS.md) for validation, failure behavior and exact working-image source provenance. This is a source update after v2026.10; it does not replace the existing release or publish a registry image.
+
 ## Feature origins
 
 **Official Sonarr** provides the core library management, monitoring, quality selection, download-client integration and Release Profiles. Must Contain / Must Not Contain restrictions are inherited. Reject Unaired Releases, Air Date Grace Period and season-pack air-date controls are inherited from official Sonarr **v5 development**; this does not imply availability in every older Sonarr release.
@@ -31,7 +39,7 @@ The release is **source-only**: there are no attached application binaries or ve
 
 ## Security scope
 
-Release Profile title restrictions and torrent-content inspection serve different purposes. A Must Not Contain restriction such as `.exe` checks the **release title**, not every downloaded file's contents. Torrent inspection depends on available metadata and applicable settings. Direct/fallback magnet compatibility exceptions remain; strict redirect inspection does not mean every magnet is rejected when metadata is unavailable.
+Release Profile title restrictions and torrent-content inspection serve different purposes. A Must Not Contain restriction such as `.exe` checks the **release title**, not every downloaded file's contents. On the current branch, magnet contents are delegated to the download client and are not inspected by Sonarr before submission. HTTP transport and redirect validation remain separate from payload file-list inspection. Applicable `.torrent` content checks retain their existing settings and compatibility behavior; see [the current magnet policy](docs/MAGNET-DOWNLOADS.md). The v2026.10 table above describes that historical release.
 
 Explicit interactive grabs may proceed despite Release Profile rejection decisions. Applicable torrent-submission security checks still operate on those routes. These protections are not complete malware protection and do not establish that a download is safe. Usenet client support is inherited; torrent-content inspection does not inspect NZB payloads, and custom pack behavior has primarily been tested with torrents.
 

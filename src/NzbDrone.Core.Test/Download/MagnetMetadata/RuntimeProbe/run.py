@@ -1,6 +1,7 @@
 """Exercise the real resolver using synthetic loopback DNS/HTTP failures, never a real tracker.
 Requires a local Linux .NET 10 SDK image and compiled candidate DLLs; no image pull.
 Example: python run.py --candidate <DLL-directory> --sdk-image sha256:<digest> --output <new-directory>
+Add --peer-exchange for strict tracker announces, real BEP9 metadata exchange, and caller cancellation.
 No production configuration, sockets, published ports, or external network are used.
 """
 import argparse
@@ -13,6 +14,7 @@ import uuid
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--candidate", type=Path, required=True)
 parser.add_argument("--sdk-image", required=True)
+parser.add_argument("--peer-exchange", action="store_true", help="Require real metadata exchange through a strict synthetic tracker, twice")
 parser.add_argument("--output", type=Path, required=True)
 args = parser.parse_args()
 candidate = args.candidate.resolve(strict=True)
@@ -20,10 +22,10 @@ assert (candidate / "Sonarr.Core.dll").is_file()
 assert args.sdk_image.startswith("sha256:"), "Use an immutable local SDK image ID"
 output = args.output.resolve()
 output.mkdir(parents=True, exist_ok=False)
-shutil.copyfile(Path(__file__).with_name("Program.cs.template"), output / "Program.cs")
+shutil.copyfile(Path(__file__).with_name("PeerExchange.cs.template" if args.peer_exchange else "Program.cs.template"), output / "Program.cs")
 (output / "resolv.conf").write_text("nameserver 127.0.0.1\noptions timeout:1 attempts:1\n")
 references = "".join(f'<Reference Include="{name}"><HintPath>/candidate/{name}.dll</HintPath></Reference>'
-                     for name in ["Sonarr.Core", "Sonarr.Common", "NLog", "MonoTorrent", "MonoTorrent.Client"])
+                     for name in ["Sonarr.Core", "Sonarr.Common", "NLog", "MonoTorrent", "MonoTorrent.Client", "MonoTorrent.BEncoding"])
 (output / "Probe.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
     '<TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>'
     '</PropertyGroup><ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App"/>' + references + '</ItemGroup></Project>')
@@ -42,5 +44,9 @@ with (output / "probe.log").open("wb") as log:
 if result.returncode:
     raise SystemExit(f"Probe failed ({result.returncode}); inspect {output / 'probe.log'}")
 results = json.loads((output / "results.json").read_text())
-assert results["passed"] and len(results["cases"]) == 3 and results["dnsRequests"] > 0
+assert results["passed"]
+if args.peer_exchange:
+    assert len(results["cases"]) == 3
+else:
+    assert len(results["cases"]) == 3 and results["dnsRequests"] > 0
 print(json.dumps(results, indent=2))

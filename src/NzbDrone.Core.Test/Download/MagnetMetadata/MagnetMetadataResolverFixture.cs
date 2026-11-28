@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -93,7 +94,10 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
             engineSettings.AutoSaveLoadMagnetLinkMetadata.Should().BeFalse();
             engineSettings.DhtEndPoint.Should().BeNull();
             engineSettings.DiskCacheBytes.Should().Be(0);
-            engineSettings.ListenEndPoints.Should().BeEmpty();
+            engineSettings.ListenEndPoints.Should().ContainSingle();
+            engineSettings.ListenEndPoints["ipv4"].Address.Should().Be(IPAddress.Loopback);
+            engineSettings.ListenEndPoints["ipv4"].Port.Should().Be(0,
+                "the engine must allocate a real ephemeral port before announcing to trackers");
             engineSettings.MaximumMetadataSize.Should().Be(MagnetMetadataResolver.MaximumMetadataSize);
             torrentSettings.AllowDht.Should().BeFalse();
             torrentSettings.AllowPeerExchange.Should().BeFalse();

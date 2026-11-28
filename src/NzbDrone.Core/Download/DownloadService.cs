@@ -169,6 +169,12 @@ namespace NzbDrone.Core.Download
                 _logger.Trace("Release {0} rejected by download client, possible duplicate.", remoteEpisode);
                 throw;
             }
+            catch (MagnetSubmissionUncertainException)
+            {
+                // The client may already have accepted this add. Do not retry another client,
+                // publish a successful grab, or penalize the indexer for a client-side failure.
+                throw;
+            }
             catch (ReleaseDownloadException ex)
             {
                 if (ex.InnerException is TooManyRequestsException http429)

@@ -66,20 +66,17 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         [TearDown]
         public void TearDown()
         {
+            _resolver.Verify(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()), Times.Never());
             _logs.Dispose();
         }
 
         [Test]
-        public void udp_only_redirect_reports_no_allowed_trackers_without_resolving()
+        public async Task udp_only_redirect_is_delegated_without_sonarr_discovery()
         {
-            GivenRedirect(Magnet("udp://tracker.synthetic.invalid:6969/announce"));
-            var error = Reject();
-            error.Message.Should().Be("Magnet metadata could not be inspected. See logs for details.");
-            Diagnostic().Properties["Reason"].Should().Be("NoAllowedTrackers");
-            Diagnostic().Properties["PermittedTrackerCount"].Should().Be(0);
-            Diagnostic().Properties["ElapsedMs"].Should().Be(0);
-            _resolver.Verify(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()), Times.Never());
-            VerifyNoSubmission();
+            var magnet = Magnet("udp://tracker.synthetic.invalid:6969/announce");
+            GivenRedirect(magnet);
+            await _client.Download(Release(), _indexer.Object);
+            VerifyDelegated(magnet);
         }
 
         [TestCase(MagnetMetadataUninspectableReason.ProxyConfigured)]
@@ -91,135 +88,88 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         [TestCase(MagnetMetadataUninspectableReason.OversizedMetadata)]
         [TestCase(MagnetMetadataUninspectableReason.InfoHashMismatch)]
         [TestCase(MagnetMetadataUninspectableReason.EngineFailure)]
-        public void strict_redirect_preserves_supplied_reason_and_rejection(MagnetMetadataUninspectableReason reason)
+        public async Task obsolete_resolver_outcomes_do_not_gate_redirect_submission(MagnetMetadataUninspectableReason reason)
         {
-            GivenRedirect(Magnet(HttpTracker));
+            var magnet = Magnet(HttpTracker);
+            GivenRedirect(magnet);
             GivenUnresolved(reason);
-            Reject().Message.Length.Should().BeLessThan(100);
-            Diagnostic().Properties["Reason"].Should().Be(reason.ToString());
-            Diagnostic().Properties["Context"].Should().Be("HttpRedirectToMagnet");
-            VerifyNoSubmission();
+            await _client.Download(Release(), _indexer.Object);
+            VerifyDelegated(magnet);
         }
 
         [Test]
-        public void strict_rejection_propagates_measured_stages_without_inventing_unavailable_metrics()
+        public async Task obsolete_stage_measurements_are_not_reported_as_current_inspection()
         {
-            GivenRedirect(Magnet(HttpTracker));
-            var stages = new MagnetMetadataDiagnostics
-            {
-                SlotWaitMs = 17,
-                EngineInitMs = 4,
-                DiscoveryMs = 30001,
-                StopMs = 11000,
-                DisposeMs = 2,
-                CleanupMs = 1,
-                TotalMs = 41025,
-                CancellationObserved = true,
-                TimeoutCancellationRequested = true,
-                CancellationStage = "Discovery",
-                Cleanup = "Succeeded"
-            };
+            var magnet = Magnet(HttpTracker);
+            GivenRedirect(magnet);
+            var stages = new MagnetMetadataDiagnostics { SlotWaitMs = 17, DiscoveryMs = 30001, StopMs = 11000, TotalMs = 41025, Cleanup = "Succeeded" };
             _resolver.Setup(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(MagnetMetadataResolutionResult.Uninspectable(MagnetMetadataUninspectableReason.Timeout).WithDiagnostics(stages));
-
-            var error = Reject();
-
-            error.Message.Should().Be("Magnet metadata resolution timed out. See logs for details.");
-            Diagnostic().FormattedMessage.Should().Contain("SlotWaitMs=17").And.Contain("DiscoveryMs=30001").And.Contain("StopMs=11000").And.Contain("TotalMs=41025");
-            Diagnostic().FormattedMessage.Should().Contain("PeerDiscoveryStats=Unavailable").And.Contain("PeakOpenConnectionsObserved=Unavailable");
-            _target.Events.Single(x => x.Message.StartsWith("Magnet metadata inspection rejected", StringComparison.Ordinal))
-                .Properties["StageDiagnostics"].Should().Be(stages.ToString());
-            VerifySanitized(error);
-            VerifyNoSubmission();
+            await _client.Download(Release(), _indexer.Object);
+            VerifyDelegated(magnet);
+            Diagnostic().FormattedMessage.Should().NotContain("SlotWaitMs").And.NotContain("DiscoveryMs").And.NotContain("StopMs");
         }
 
         [Test]
-        public void timeout_has_short_sidebar_text_and_complete_sanitized_warning_diagnostics()
+        public async Task bypassed_discovery_does_not_emit_timeout_progress_or_sidebar_messages()
         {
-            GivenRedirect(Magnet(HttpTracker));
-            var stages = new MagnetMetadataDiagnostics
-            {
-                SlotWaitMs = int.MaxValue,
-                DiscoveryMs = 30001,
-                TotalMs = int.MaxValue,
-                Cleanup = "Succeeded"
-            };
+            var magnet = Magnet(HttpTracker);
+            GivenRedirect(magnet);
             _resolver.Setup(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(MagnetMetadataResolutionResult.Uninspectable(MagnetMetadataUninspectableReason.Timeout).WithDiagnostics(stages));
-
-            var error = Reject();
-
-            const string message = "Magnet metadata resolution timed out. See logs for details.";
-            error.Message.Should().Be(message);
-            var notification = _target.Events.Single(x => x.Properties.ContainsKey("Status"));
-            notification.FormattedMessage.Should().Be(message);
-            notification.FormattedMessage.Should().NotContain("Stages").And.NotContain("IndexerId");
-            var diagnostic = _target.Events.Single(x => x.Message.StartsWith("Magnet metadata inspection rejected", StringComparison.Ordinal));
-            diagnostic.Level.Should().Be(LogLevel.Warn);
-            diagnostic.Properties["Reason"].Should().Be("Timeout");
-            diagnostic.Properties["StageDiagnostics"].Should().Be(stages.ToString());
-            diagnostic.FormattedMessage.Should().Contain(stages.ToString());
-            VerifySanitized(error);
-            VerifyNoSubmission();
+                .ThrowsAsync(new TimeoutException("must not be called"));
+            await _client.Download(Release(), _indexer.Object);
+            VerifyDelegated(magnet);
+            _target.Events.Should().NotContain(x => x.Properties.ContainsKey("Status"));
         }
 
         [Test]
-        public void unavailable_reason_is_unspecified_not_an_invented_failure()
+        public async Task null_resolver_result_is_never_consulted()
         {
-            GivenRedirect(Magnet(HttpTracker));
+            var magnet = Magnet(HttpTracker);
+            GivenRedirect(magnet);
             _resolver.Setup(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>())).ReturnsAsync((MagnetMetadataResolutionResult)null);
-            Reject().Message.Should().Be("Magnet metadata could not be inspected. See logs for details.");
-            Diagnostic().Properties["Reason"].Should().Be("Unspecified");
-            Diagnostic().Properties["StageDiagnostics"].Should().Be("StageDiagnostics=Unavailable");
-            VerifyNoSubmission();
+            await _client.Download(Release(), _indexer.Object);
+            VerifyDelegated(magnet);
         }
 
         [Test]
-        public void identical_hash_with_different_tracker_lists_has_independent_categories()
+        public async Task identical_hash_with_different_tracker_lists_keeps_independent_grab_diagnostics()
         {
-            GivenRedirect(Magnet("udp://tracker.synthetic.invalid:6969/announce"));
-            Reject();
-            Diagnostic().Properties["Reason"].Should().Be("NoAllowedTrackers");
-            GivenRedirect(Magnet(HttpTracker));
-            GivenUnresolved(MagnetMetadataUninspectableReason.NoPeers);
-            Reject();
-            Diagnostic().Properties["Reason"].Should().Be("NoPeers");
-            _resolver.Verify(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>()), Times.Once());
-            VerifyNoSubmission();
+            var first = Magnet("udp://tracker.synthetic.invalid:6969/announce");
+            var second = Magnet(HttpTracker);
+            GivenRedirect(first);
+            await _client.Download(Release(), _indexer.Object);
+            var firstDiagnostic = Diagnostic().FormattedMessage;
+            GivenRedirect(second);
+            await _client.Download(Release(), _indexer.Object);
+            _client.Magnets.Should().Equal(first, second);
+            Diagnostic().FormattedMessage.Should().NotBe(firstDiagnostic).And.Contain("Inspection=DelegatedToDownloadClient");
         }
 
         [TestCase(MagnetMetadataUninspectableReason.EngineFailure, "mock DNS failure")]
         [TestCase(MagnetMetadataUninspectableReason.TrackerFailure, "mock tracker unavailable")]
-        public void transport_failure_diagnostics_do_not_guess_a_more_specific_cause(MagnetMetadataUninspectableReason supplied, string scenario)
+        public async Task delegated_diagnostics_do_not_invent_tracker_failure_causes(MagnetMetadataUninspectableReason supplied, string scenario)
         {
-            // The resolver contract supplies a category, not DNS/HTTP internals. Do not infer those from timing.
             scenario.Should().NotBeNullOrEmpty();
-            GivenRedirect(Magnet(HttpTracker));
+            var magnet = Magnet(HttpTracker);
+            GivenRedirect(magnet);
             GivenUnresolved(supplied);
-            Reject();
-            Diagnostic().Properties["Reason"].Should().Be(supplied.ToString());
-            VerifyNoSubmission();
+            await _client.Download(Release(), _indexer.Object);
+            VerifyDelegated(magnet);
+            Diagnostic().FormattedMessage.Should().NotContain(scenario).And.NotContain("Reason=");
         }
 
         [Test]
-        public void diagnostics_are_structured_bounded_and_free_of_sensitive_values()
+        public async Task correlated_diagnostics_are_bounded_and_free_of_sensitive_values()
         {
-            GivenRedirect(Magnet(HttpTracker));
-            _resolver.Setup(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>())).Returns(async () =>
-            {
-                await Task.Delay(20);
-                return MagnetMetadataResolutionResult.Uninspectable(MagnetMetadataUninspectableReason.NoPeers);
-            });
-            var error = Reject();
-            var diagnostic = _target.Events.Single(x => x.Message.StartsWith("Magnet metadata inspection rejected", StringComparison.Ordinal));
-            diagnostic.Properties["Reason"].Should().Be("NoPeers");
-            diagnostic.Properties["Context"].Should().Be("HttpRedirectToMagnet");
-            diagnostic.Properties["IndexerId"].Should().Be(42);
-            diagnostic.Properties["PermittedTrackerCount"].Should().Be(1);
-            Convert.ToInt64(diagnostic.Properties["ElapsedMs"]).Should().BeInRange(0, int.MaxValue);
-            error.Message.Should().Be("Magnet metadata could not be inspected. See logs for details.");
-            VerifySanitized(error);
-            VerifyNoSubmission();
+            var magnet = Magnet(HttpTracker);
+            GivenRedirect(magnet);
+            await _client.Download(Release(), _indexer.Object);
+            VerifyDelegated(magnet);
+            var text = Diagnostic().FormattedMessage;
+            text.Should().Contain("IndexerId=17").And.Contain("Origin=InteractiveSearch").And.Contain("ResolutionId=None");
+            text.Length.Should().BeLessThan(350);
+            VerifySanitized(new Exception("Synthetic sanitized control"));
         }
 
         [TestCase("magnet:?xt=broken")]
@@ -245,7 +195,7 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         }
 
         [Test]
-        public async Task clean_inspected_metadata_preserves_original_magnet_submission()
+        public async Task valid_redirect_preserves_original_magnet_without_inspection()
         {
             var magnet = Magnet(HttpTracker);
             GivenRedirect(magnet);
@@ -256,18 +206,18 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
         }
 
         [Test]
-        public void executable_metadata_is_still_rejected_before_submission()
+        public void executable_torrent_contents_are_still_rejected_before_submission()
         {
-            GivenRedirect(Magnet(HttpTracker));
+            _http.Setup(x => x.GetAsync(It.IsAny<HttpRequest>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((HttpRequest request, CancellationToken _) => new HttpResponse(request, new HttpHeader(), new byte[] { 1, 2, 3 }));
             GivenContents("Synthetic.mkv.exe");
-            _resolver.Setup(x => x.ResolveAsync(It.IsAny<MagnetLink>(), It.IsAny<CancellationToken>())).ReturnsAsync(MagnetMetadataResolutionResult.Resolved(new byte[] { 1, 2, 3 }));
             Assert.ThrowsAsync<FakeReleaseException>(() => _client.Download(Release(), _indexer.Object));
             VerifyNoSubmission();
         }
 
         [TestCase(false)]
         [TestCase(true)]
-        public async Task direct_magnet_policy_is_unchanged_when_uninspectable(bool httpTracker)
+        public async Task direct_magnet_is_delegated_without_inspection(bool httpTracker)
         {
             var release = Release();
             var magnet = Magnet(httpTracker ? HttpTracker : "udp://tracker.synthetic.invalid:6969/announce");
@@ -339,7 +289,14 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
 
         private LogEventInfo Diagnostic()
         {
-            return _target.Events.Last(x => x.Message.StartsWith("Magnet metadata inspection rejected", StringComparison.Ordinal));
+            return _target.Events.Last(x => x.FormattedMessage.StartsWith("TorrentGrab;", StringComparison.Ordinal));
+        }
+
+        private void VerifyDelegated(string magnet)
+        {
+            _client.Magnets.Should().Equal(magnet);
+            _client.TorrentSubmissions.Should().Be(0);
+            Diagnostic().FormattedMessage.Should().Contain("Route=HttpRedirectToMagnet").And.Contain("Inspection=DelegatedToDownloadClient").And.Contain("Submission=Succeeded");
         }
 
         private void VerifyNoSubmission()
