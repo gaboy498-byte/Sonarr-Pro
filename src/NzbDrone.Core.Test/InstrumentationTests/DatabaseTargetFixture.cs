@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using FluentAssertions;
 using NLog;
 using NUnit.Framework;
@@ -23,12 +22,14 @@ namespace NzbDrone.Core.Test.InstrumentationTests
         [SetUp]
         public void Setup()
         {
+            // Initialize the application's static logger before installing test targets.
+            _logger = NzbDroneLogger.GetLogger(this);
+            InitLogging();
+
             Mocker.Resolve<ILogRepository, LogRepository>();
             Mocker.Resolve<DatabaseTarget>().Register();
 
             LogManager.ReconfigExistingLoggers();
-
-            _logger = NzbDroneLogger.GetLogger(this);
 
             _uniqueMessage = "Unique message: " + Guid.NewGuid();
         }
@@ -38,7 +39,7 @@ namespace NzbDrone.Core.Test.InstrumentationTests
         {
             _logger.Info(_uniqueMessage);
 
-            Thread.Sleep(1000);
+            LogManager.Flush(TimeSpan.FromSeconds(10));
 
             StoredModel.Message.Should().Be(_uniqueMessage);
             VerifyLog(StoredModel, LogLevel.Info);
@@ -55,21 +56,23 @@ namespace NzbDrone.Core.Test.InstrumentationTests
 
             _logger.Info(message);
 
-            Thread.Sleep(1000);
+            LogManager.Flush(TimeSpan.FromSeconds(10));
 
             StoredModel.Message.Should().HaveLength(message.Length);
             StoredModel.Message.Should().Be(message);
             VerifyLog(StoredModel, LogLevel.Info);
         }
 
-        [Test]
-        public void write_log_exception()
+        [TestCase(500)]
+        [TestCase(5000)]
+        public void write_log_exception(int batchDelay)
         {
+            ((SlowRunningAsyncTargetWrapper)LogManager.Configuration.FindTargetByName("DbLogger")).TimeToSleepBetweenBatches = batchDelay;
             var ex = new InvalidOperationException("Fake Exception");
 
             _logger.Error(ex, _uniqueMessage);
 
-            Thread.Sleep(1000);
+            LogManager.Flush(TimeSpan.FromSeconds(10));
 
             VerifyLog(StoredModel, LogLevel.Error);
             StoredModel.Message.Should().Be(_uniqueMessage + ": " + ex.Message);
@@ -87,7 +90,7 @@ namespace NzbDrone.Core.Test.InstrumentationTests
 
             _logger.Error(ex, _uniqueMessage);
 
-            Thread.Sleep(1000);
+            LogManager.Flush(TimeSpan.FromSeconds(10));
 
             StoredModel.Message.Should().Be(ex.Message);
 
@@ -102,7 +105,7 @@ namespace NzbDrone.Core.Test.InstrumentationTests
             var epFile = new EpisodeFile();
             _logger.Debug("File {0} no longer exists on disk. removing from database.", epFile.RelativePath);
 
-            Thread.Sleep(1000);
+            LogManager.Flush(TimeSpan.FromSeconds(10));
 
             epFile.RelativePath.Should().BeNull();
         }
@@ -110,6 +113,7 @@ namespace NzbDrone.Core.Test.InstrumentationTests
         [TearDown]
         public void Teardown()
         {
+            LogManager.Flush(TimeSpan.FromSeconds(10));
             Mocker.Resolve<DatabaseTarget>().UnRegister();
         }
 

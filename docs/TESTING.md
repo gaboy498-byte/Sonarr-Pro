@@ -19,6 +19,11 @@ security and magnet regressions. It does **not** exclude the general
 Existing platform, explicit and ignored cases still report their own status.
 CI preserves the TRX report even when a test fails.
 
+Database logging tests wait for a bounded NLog flush instead of guessing when an
+asynchronous batch will finish. They also flush before removing the test target.
+A delayed-batch case preserves the same database/message/exception assertions
+without relying on a one-second sleep. Production logging is unchanged.
+
 The Common suite can also run without its live HTTP diagnostic fixture:
 
 ```bash
