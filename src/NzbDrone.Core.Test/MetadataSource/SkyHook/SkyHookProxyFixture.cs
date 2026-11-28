@@ -1,25 +1,45 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using FluentAssertions;
 using NUnit.Framework;
+using NzbDrone.Common.Http;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.MediaCover;
-using NzbDrone.Core.MetadataSource.SkyHook;
-using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Tv;
-using NzbDrone.Test.Common.Categories;
 
 namespace NzbDrone.Core.Test.MetadataSource.SkyHook
 {
     [TestFixture]
-    [IntegrationTest]
-    public class SkyHookProxyFixture : CoreTest<SkyHookProxy>
+    public class SkyHookProxyFixture : SkyHookFixtureTest
     {
-        [SetUp]
-        public void Setup()
+        [Test]
+        public void should_map_detail_fields_and_episodes_from_json()
         {
-            UseRealHttp();
+            var details = Subject.GetSeriesInfo(75978);
+
+            details.Item1.AirTime.Should().Be("20:30");
+            details.Item1.FirstAired.Should().Be(new DateTime(2001, 2, 3, 0, 0, 0, DateTimeKind.Utc));
+            details.Item1.LastAired.Should().Be(new DateTime(2002, 4, 5, 0, 0, 0, DateTimeKind.Utc));
+            details.Item1.Certification.Should().Be("TV-PG");
+            details.Item1.Status.Should().Be(SeriesStatusType.Ended);
+            details.Item1.Actors.Should().ContainSingle().Which.Name.Should().Be("Fixture Actor");
+            details.Item1.Ratings.Votes.Should().Be(42);
+            details.Item1.Seasons.Single(s => s.SeasonNumber == 0).Monitored.Should().BeFalse();
+            details.Item1.Seasons.Single(s => s.SeasonNumber == 1).Monitored.Should().BeTrue();
+            details.Item2.Should().ContainSingle().Which.TvdbId.Should().Be(10001);
+            details.Item2[0].AirDateUtc.Value.Kind.Should().Be(DateTimeKind.Utc);
+            Requests.Should().ContainSingle().Which.Url.Path.Should().Be("/v1/tvdb/shows/en/75978");
+        }
+
+        [Test]
+        public void should_preserve_detail_http_failure()
+        {
+            Response = request => JsonResponse(request, "{}", HttpStatusCode.InternalServerError);
+
+            Assert.Throws<HttpException>(() => Subject.GetSeriesInfo(75978))
+                  .Response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
         }
 
         [TestCase(75978, "Family Guy")]

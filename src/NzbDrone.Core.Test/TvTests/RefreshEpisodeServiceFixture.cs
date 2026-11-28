@@ -6,7 +6,6 @@ using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using NzbDrone.Common.Extensions;
-using NzbDrone.Core.MetadataSource.SkyHook;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Tv;
 using NzbDrone.Test.Common;
@@ -24,12 +23,26 @@ namespace NzbDrone.Core.Test.TvTests
         [OneTimeSetUp]
         public void TestFixture()
         {
-            UseRealHttp();
+            var series = new Series
+            {
+                TvdbId = 121361,
+                Title = "Fixture series",
+                Runtime = 30,
+                FirstAired = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                SeriesType = SeriesTypes.Standard,
+                Seasons = new List<Season> { new Season { SeasonNumber = 1, Monitored = true } }
+            };
+            var episodes = Enumerable.Range(1, 10).Select(number => new Episode
+            {
+                TvdbId = 1000 + number,
+                SeasonNumber = 1,
+                EpisodeNumber = number,
+                Title = "Fixture episode " + number,
+                AirDate = "2001-01-01",
+                AirDateUtc = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            }).ToList();
 
-            _gameOfThrones = Mocker.Resolve<SkyHookProxy>().GetSeriesInfo(121361); // Game of thrones
-
-            // Remove specials.
-            _gameOfThrones.Item2.RemoveAll(v => v.SeasonNumber == 0);
+            _gameOfThrones = Tuple.Create(series, episodes);
         }
 
         private List<Episode> GetEpisodes()

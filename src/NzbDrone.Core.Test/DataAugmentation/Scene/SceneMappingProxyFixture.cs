@@ -3,18 +3,20 @@ using NUnit.Framework;
 using NzbDrone.Common.Extensions;
 using NzbDrone.Core.DataAugmentation.Scene;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Test.Common.Categories;
 
 namespace NzbDrone.Core.Test.DataAugmentation.Scene
 {
     [TestFixture]
-    [IntegrationTest]
-    public class SceneMappingProxyFixture : CoreTest<SceneMappingProxy>
+    public class SceneMappingProxyFixture : HttpFixtureTest<SceneMappingProxy>
     {
         [SetUp]
         public void Setup()
         {
-            UseRealHttp();
+            Response = request =>
+            {
+                request.Url.FullUri.Should().Be("https://services.sonarr.tv/v1/scenemapping");
+                return JsonResponse(request, "[{\"title\":\"Fixture series\",\"searchTitle\":\"Fixture.Series\",\"season\":1,\"tvdbId\":123}]");
+            };
         }
 
         [Test]

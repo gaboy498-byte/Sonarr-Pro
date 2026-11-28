@@ -247,6 +247,7 @@ namespace NzbDrone.Core.Test.UpdateTests
         [Ignore("TODO fix")]
         [Test]
         [IntegrationTest]
+        [ExternalNetwork]
         public void Should_download_and_extract_to_temp_folder()
         {
             UseRealHttp();

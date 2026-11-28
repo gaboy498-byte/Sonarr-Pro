@@ -1,23 +1,71 @@
+using System.Net;
 using FluentAssertions;
-using Moq;
 using NUnit.Framework;
-using NzbDrone.Core.MetadataSource;
+using NzbDrone.Common.Http;
 using NzbDrone.Core.MetadataSource.SkyHook;
-using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Tv;
 using NzbDrone.Test.Common;
-using NzbDrone.Test.Common.Categories;
 
 namespace NzbDrone.Core.Test.MetadataSource.SkyHook
 {
     [TestFixture]
-    [IntegrationTest]
-    public class SkyHookProxySearchFixture : CoreTest<SkyHookProxy>
+    public class SkyHookProxySearchFixture : SkyHookFixtureTest
     {
-        [SetUp]
-        public void Setup()
+        [TestCase("  Franklin & Bash  ", "term=franklin%20%26%20bash")]
+        [TestCase("M*A*S*H", "term=m%2Aa%2As%2Ah")]
+        public void should_normalize_and_encode_search_query(string term, string query)
         {
-            UseRealHttp();
+            Subject.SearchForNewSeries(term).Should().ContainSingle();
+            Requests.Should().ContainSingle().Which.Url.Query.Should().Be(query);
+        }
+
+        [Test]
+        public void should_normalize_imdb_and_map_provider_identity()
+        {
+            var series = Subject.SearchForNewSeriesByImdbId("0496424").Should().ContainSingle().Subject;
+
+            Requests.Should().ContainSingle().Which.Url.Query.Should().Be("term=imdb%3Att0496424");
+            series.TvdbId.Should().Be(79488);
+            series.ForeignId.Should().Be("79488");
+            series.MetadataSource.Should().Be(NzbDrone.Core.MetadataSource.MetadataSourceType.Tvdb);
+            series.ImdbId.Should().Be("tt0496424");
+        }
+
+        [TestCase(HttpStatusCode.InternalServerError)]
+        [TestCase(HttpStatusCode.BadGateway)]
+        [TestCase(HttpStatusCode.TooManyRequests)]
+        public void should_report_http_failure_without_retrying(HttpStatusCode status)
+        {
+            Response = request => JsonResponse(request, "{}", status);
+
+            var error = Assert.Throws<SkyHookException>(() => Subject.SearchForNewSeries("Franklin & Bash"));
+
+            error.InnerException.Should().BeAssignableTo<HttpException>().Which.Response.StatusCode.Should().Be(status);
+            Requests.Should().ContainSingle();
+            ExceptionVerification.ExpectedWarns(2);
+        }
+
+        [Test]
+        public void should_report_transport_failure()
+        {
+            Response = _ => throw new WebException("Fixture DNS failure", WebExceptionStatus.NameResolutionFailure);
+
+            Assert.Throws<SkyHookException>(() => Subject.SearchForNewSeriesByImdbId("tt0496424"))
+                  .InnerException.Should().BeOfType<WebException>();
+            Requests.Should().ContainSingle();
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [TestCase("not-json")]
+        [TestCase("{}")]
+        [TestCase("null")]
+        public void should_report_invalid_search_response(string json)
+        {
+            Response = request => JsonResponse(request, json);
+
+            Assert.Throws<SkyHookException>(() => Subject.SearchForNewSeries("House"))
+                  .Message.Should().Contain("Invalid response");
+            ExceptionVerification.ExpectedWarns(1);
         }
 
         [TestCase("The Simpsons", "The Simpsons")]
@@ -61,8 +109,7 @@ namespace NzbDrone.Core.Test.MetadataSource.SkyHook
             var result = Subject.SearchForNewSeriesByImdbId(title);
             result.Should().BeEmpty();
 
-            Mocker.GetMock<ISearchForNewSeries>()
-                  .Verify(v => v.SearchForNewSeries(It.IsAny<string>()), Times.Never());
+            Requests.Should().BeEmpty();
 
             ExceptionVerification.IgnoreWarns();
         }
@@ -93,7 +140,7 @@ namespace NzbDrone.Core.Test.MetadataSource.SkyHook
 
             Mocker.GetMock<ISeriesService>().Setup(c => c.FindByTvdbId(tvdbId)).Returns(existingSeries);
 
-            var result = Subject.SearchForNewSeries("tvdbid: " + tvdbId);
+            var result = Subject.SearchForNewSeries(term);
 
             result.Should().Contain(existingSeries);
             result.Should().ContainSingle(c => c.TvdbId == tvdbId);

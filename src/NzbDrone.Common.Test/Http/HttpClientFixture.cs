@@ -26,6 +26,7 @@ using HttpClient = NzbDrone.Common.Http.HttpClient;
 namespace NzbDrone.Common.Test.Http
 {
     [IntegrationTest]
+    [ExternalNetwork]
     [TestFixture(typeof(ManagedHttpDispatcher))]
     public class HttpClientFixture<TDispatcher> : TestBase<HttpClient>
         where TDispatcher : IHttpDispatcher
