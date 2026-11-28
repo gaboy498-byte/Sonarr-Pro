@@ -4,12 +4,12 @@
 
 Sonarr parses a magnet's identity, applies the existing hash/blocklist and applicable release-title checks, and sends the original validated URI to the configured download client. qBittorrent owns metadata discovery, tracker announces, peer connections and downloading. This change does not alter qBittorrent settings.
 
-| Response route | Handling |
-| --- | --- |
-| Direct magnet | Parse and submit without Sonarr metadata discovery. |
-| HTTP redirect to magnet | Validate each HTTP response/target, then parse and submit the magnet. |
+| Response route             | Handling                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Direct magnet              | Parse and submit without Sonarr metadata discovery.                                                           |
+| HTTP redirect to magnet    | Validate each HTTP response/target, then parse and submit the magnet.                                         |
 | HTTP-error fallback magnet | Retain the existing fallback only for eligible HTTP failures, without bypassing transport security rejection. |
-| Torrent-file response | Retain torrent parsing, hash checks and applicable file-list inspection before submission. |
+| Torrent-file response      | Retain torrent parsing, hash checks and applicable file-list inspection before submission.                    |
 
 Automatic HTTP redirects remain disabled. Manual redirects are bounded to five, HTTP targets require HTTP/HTTPS, and known executable URL paths, filename headers, MIME types and executable payload signatures are rejected. Rejected executable responses cannot fall back to a magnet. These checks are not comprehensive malware detection.
 
@@ -40,4 +40,13 @@ The publication preserves the working application's source bytes. It also retain
 
 Recorded local validation before source publication: 644 Core regressions and five HTTP redirect/privacy cases passed; 17 packaged Linux/amd64 synthetic cases passed with mocked qBittorrent, no outbound network and zero resolver calls. Packaged fixtures exercised submission/rejection, client timeout/cancellation, category/ID handling, actual history-event handling, queue states and ambiguous-add duplicate prevention. Fresh disposable startup, authenticated API, frontend, both database integrity checks and schema-235 reopen passed. ImageSharp 4.1.3, the pinned hardened MonoTorrent and .NET runtime 10.0.13 were preserved.
 
-The maintainer reports successful Windows and HPE deployments of this image. That is an operational observation, not a universal download-reliability or malware-safety claim. Source publication updates inherited redirect-diagnostic tests to assert delegation instead of the removed metadata-rejection policy; application source remains identical to the working build. Fresh publication tests and GitHub CI are reported in the pull request. No new deployment, registry publication, tag or release is part of this update.
+The maintainer reports successful Windows and HPE deployments of this image. That is an operational observation, not a universal download-reliability or malware-safety claim. Source publication updates inherited redirect-diagnostic tests to assert delegation instead of the removed metadata-rejection policy; application source remains identical to the working build.
+
+[PR #6](https://github.com/gaboy498-byte/Sonarr-Pro/pull/6) merged this source on
+November 27. Its publication validation recorded **829 focused tests passed,
+0 failed, 0 skipped**, a Windows Release build with no warnings/errors, and
+[successful GitHub CI](https://github.com/gaboy498-byte/Sonarr-Pro/actions/runs/46087771785).
+The [compatibility matrix](COMPATIBILITY.md) separates those results from
+unverified configurations. No new deployment, registry publication, tag or
+release is part of this documentation update; see
+[proposed release notes](releases/v2026.11.md).
