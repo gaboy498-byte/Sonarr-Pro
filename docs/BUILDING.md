@@ -9,17 +9,18 @@ These instructions describe the committed CI/Docker build paths. They were check
 - Frontend on the host: Node.js 20 and Yarn Classic, matching current CI. This is the release's toolchain, not a claim that every listed major remains vendor-supported.
 - Docker path: BuildKit-capable Docker with Linux containers. Host .NET, Node and Yarn are not needed for the image build; the host provisioning tools still are. Only Linux/amd64 runtime validation is recorded.
 
-Use the immutable PR #6 merge for the client-discovery source described here:
+Use the published v2026.11 tag for the client-discovery source described here:
 
 ```bash
 git clone https://github.com/gaboy498-byte/Sonarr-Pro.git
 cd Sonarr-Pro
-git checkout --detach 720451273b9b5a2481850bab4a68af9053d5b2ca
+git checkout --detach v2026.11
 ```
 
+The annotated tag resolves to `4abb949200cdcc42ad55ef77bddece3d6a7dc3ec`.
 For the older published release, choose `v2026.10` instead; it predates client-side
-magnet discovery. Proposed `v2026.11` is not tagged yet. Record `git rev-parse HEAD`
-and do not equate a floating branch with a release. See [CHANGELOG.md](../CHANGELOG.md).
+magnet discovery. Record `git rev-parse HEAD` and do not equate a floating branch
+with a release. See [CHANGELOG.md](../CHANGELOG.md).
 
 ## Prepare the hardened dependency
 

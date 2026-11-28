@@ -12,7 +12,8 @@
 documentation task's restriction, not a permanent policy. The current
 documentation/release-readiness PR leaves normal CI enabled, including its
 non-publishing PR image check. It does not dispatch the publishing workflow.
-Proposed [v2026.11 notes](releases/v2026.11.md) do not create a release/tag or
+[v2026.11](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.11)
+is now published as source-only; that does not publish a registry image or
 resolve the calendar-tag publication limitation below. Neither local working
 images nor successful deployments establish public registry availability.
 

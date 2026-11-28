@@ -1,7 +1,7 @@
 # Upgrade and rollback procedure
 
 Use this checklist for a separately approved upgrade. Reading these instructions
-does not change an installation. The proposed `v2026.11` release is source-only;
+does not change an installation. The published `v2026.11` release is source-only;
 do not assume a public container or installer exists.
 
 ## Before replacement

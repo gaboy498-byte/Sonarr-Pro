@@ -47,6 +47,6 @@ November 27. Its publication validation recorded **829 focused tests passed,
 0 failed, 0 skipped**, a Windows Release build with no warnings/errors, and
 [successful GitHub CI](https://github.com/gaboy498-byte/Sonarr-Pro/actions/runs/46087771785).
 The [compatibility matrix](COMPATIBILITY.md) separates those results from
-unverified configurations. No new deployment, registry publication, tag or
-release is part of this documentation update; see
-[proposed release notes](releases/v2026.11.md).
+unverified configurations. This source is included in the published
+[v2026.11 release](releases/v2026.11.md). The release did not deploy anything or
+publish a registry image.

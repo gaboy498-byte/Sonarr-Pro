@@ -2,16 +2,15 @@
 
 ## Choose the right distribution
 
-[v2026.10](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.10) is a source-only release of **gaboy498-byte/Sonarr-Pro**. Its source commit is `80a719a169ba2251d8a5d7a27106ce1dc2274ae7`. There are no attached application binaries or verified public container images for this fork.
+[v2026.11](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.11) is the latest source-only release of **gaboy498-byte/Sonarr-Pro**. Its source commit is `4abb949200cdcc42ad55ef77bddece3d6a7dc3ec`. There are no attached application binaries or verified public container images for this fork.
 
 The root [docker-compose.yml](../docker-compose.yml) pulls `ghcr.io/kakarottocake/sonarr-pro:latest`: that is **upstream Sonarr-Pro**, not this custom fork. Do not use it expecting the custom security and queue changes. No `docker pull ghcr.io/gaboy498-byte/sonarr-pro:v2026.10` quick start is offered until that package has been published and verified.
 
 Build your own image using [BUILDING.md](BUILDING.md), or wait for a separately announced package. A source ZIP is source code, not a ready-to-run installation. The provisioning scripts require a Git checkout.
 
-The current merged source includes [post-release fixes](../CHANGELOG.md), including
-client-side magnet discovery. `v2026.10` does **not** contain them. To evaluate the
-PR #6 source, use commit `720451273b9b5a2481850bab4a68af9053d5b2ca` as shown in
-the build guide. Proposed `v2026.11` is not yet a usable tag. See
+The `v2026.11` tag includes [the newer fixes](../CHANGELOG.md), including
+client-side magnet discovery; the previous `v2026.10` does **not** contain them.
+Use the verified release tag as shown in the build guide. See
 [platform/client compatibility](COMPATIBILITY.md) before selecting a configuration.
 
 ## Example for an independently built local image
