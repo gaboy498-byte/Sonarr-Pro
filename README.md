@@ -4,12 +4,15 @@ An independent, self-hosted television library manager built on [Sonarr](https:/
 
 **This is not official Sonarr.** It is not affiliated with or supported by the Sonarr project. Report this fork's issues [in this repository](https://github.com/gaboy498-byte/Sonarr-Pro/issues), rather than asking upstream volunteers to support custom code.
 
-**Published release: [v2026.10](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.10)** · [Changelog](CHANGELOG.md) · [Installation](docs/INSTALLATION.md) · [Compatibility](docs/COMPATIBILITY.md) · [Building](docs/BUILDING.md) · [Security](SECURITY.md)
+**Latest release: [v2026.11](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.11)** · [Changelog](CHANGELOG.md) · [Installation](docs/INSTALLATION.md) · [Compatibility](docs/COMPATIBILITY.md) · [Building](docs/BUILDING.md) · [Security](SECURITY.md)
 
-`main` includes newer fixes merged through [PR #6](https://github.com/gaboy498-byte/Sonarr-Pro/pull/6).
-[v2026.11 release notes](docs/releases/v2026.11.md) are prepared for review;
-that version is **not tagged or published**. See [upgrade and rollback guidance](docs/UPGRADING.md)
-before changing an existing installation.
+Published November 27, 2026, **v2026.11** includes client-side magnet discovery,
+scoped rename and folder-move safety corrections. Exact source:
+[`4abb949200cdcc42ad55ef77bddece3d6a7dc3ec`](https://github.com/gaboy498-byte/Sonarr-Pro/commit/4abb949200cdcc42ad55ef77bddece3d6a7dc3ec).
+Read the [release notes](docs/releases/v2026.11.md) and
+[upgrade and rollback guidance](docs/UPGRADING.md) before changing an installation.
+The previous [v2026.10 release](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.10)
+remains available in the [changelog](CHANGELOG.md#v202610--2026-10-27).
 
 The release is **source-only**: there are no attached application binaries or verified public GHCR images for this fork. The upstream image is a different distribution and does not install these custom changes. See [Docker publishing readiness](docs/DOCKER-PUBLISHING.md) before considering a registry publication.
 
@@ -32,9 +35,9 @@ The current branch delegates magnet metadata discovery and peer connections to t
 
 **Security tradeoff:** Sonarr cannot inspect a magnet's file list before submission. qBittorrent's executable exclusions are not equivalent protection against every malicious payload. The correlated diagnostic reports `Inspection=DelegatedToDownloadClient`, not `VerifiedClean`.
 
-See [magnet submission and security boundaries](docs/MAGNET-DOWNLOADS.md) for validation, failure behavior and exact working-image source provenance. This is a source update after v2026.10; it does not replace the existing release or publish a registry image.
+See [magnet submission and security boundaries](docs/MAGNET-DOWNLOADS.md) for validation, failure behavior and exact working-image source provenance. These changes are included in the source-only v2026.11 release; no registry image was published by the release.
 
-## Current fork improvements after v2026.10
+## What's new in v2026.11
 
 | Area               | Merged change                                                                                                                                                                                                        |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

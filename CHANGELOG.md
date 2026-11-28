@@ -5,10 +5,12 @@ Sonarr-Pro. Entries are reconstructed from the repository's commits and tags.
 Dates below use the maintainer's America/New_York calendar. Release versions are
 calendar identifiers; they are separate from generated application build numbers.
 
-## Unreleased — proposed v2026.11
+## v2026.11 — 2026-11-27
 
-No `v2026.11` release or tag has been published. See the
-[prepared release notes](docs/releases/v2026.11.md) and
+[Published source-only release](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.11)
+at [`4abb94920`](https://github.com/gaboy498-byte/Sonarr-Pro/commit/4abb949200cdcc42ad55ef77bddece3d6a7dc3ec).
+No application binaries or Docker images were published. See the
+[release notes](docs/releases/v2026.11.md) and
 [upgrade procedure](docs/UPGRADING.md).
 
 Changes since [v2026.10](https://github.com/gaboy498-byte/Sonarr-Pro/releases/tag/v2026.10):
