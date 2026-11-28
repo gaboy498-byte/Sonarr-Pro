@@ -39,6 +39,11 @@ non-publishing Linux/amd64 Docker build on pull requests. That PR image build
 does not run a container smoke test. The separate publishing workflow remains
 manual-only. Do not describe a skipped job as a passed test.
 
+Run the full deterministic backend selection in [docs/TESTING.md](docs/TESTING.md).
+SkyHook/XEM and live HTTP transport contracts are explicitly opt-in; do not make
+routine tests depend on public service availability or contact the disabled
+Sonarr services. Keep local database and security integration tests in CI.
+
 For documentation-only changes, validate relative links, instructions and
 attribution. Do not claim application tests were rerun if they were not. If a
 task explicitly prohibits image builds, agree how to handle the PR image job

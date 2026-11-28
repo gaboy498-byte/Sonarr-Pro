@@ -12,6 +12,7 @@ using NzbDrone.Test.Common.Categories;
 namespace NzbDrone.Core.Test.IndexerTests.IntegrationTests
 {
     [IntegrationTest]
+    [ExternalNetwork]
     public class IndexerIntegrationTests : CoreTest
     {
         private SingleEpisodeSearchCriteria _singleSearchCriteria;

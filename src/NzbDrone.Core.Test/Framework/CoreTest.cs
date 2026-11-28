@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using NzbDrone.Common.Cache;
 using NzbDrone.Common.Cloud;
@@ -11,6 +12,7 @@ using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Http;
 using NzbDrone.Core.Security;
 using NzbDrone.Test.Common;
+using NzbDrone.Test.Common.Categories;
 
 namespace NzbDrone.Core.Test.Framework
 {
@@ -18,6 +20,12 @@ namespace NzbDrone.Core.Test.Framework
     {
         protected void UseRealHttp()
         {
+            if (!GetType().IsDefined(typeof(ExternalNetworkAttribute), true) &&
+                !TestContext.CurrentContext.Test.Properties["Category"].Cast<string>().Contains("ExternalNetwork"))
+            {
+                throw new InvalidOperationException("UseRealHttp requires the opt-in ExternalNetwork category.");
+            }
+
             Mocker.GetMock<IPlatformInfo>().SetupGet(c => c.Version).Returns(new Version("3.0.0"));
             Mocker.GetMock<IOsInfo>().SetupGet(c => c.Version).Returns("1.0.0");
             Mocker.GetMock<IOsInfo>().SetupGet(c => c.Name).Returns("TestOS");

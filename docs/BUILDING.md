@@ -56,7 +56,7 @@ dotnet msbuild src/NzbDrone.Core/Sonarr.Core.csproj -nologo \
   -t:SixLabors_ValidateLicense -p:Configuration=Release -p:TargetFramework=net10.0
 dotnet build src/Sonarr.sln -c Debug --no-restore
 dotnet test src/NzbDrone.Core.Test/Sonarr.Core.Test.csproj \
-  -c Debug --no-build --no-restore
+  -c Debug --no-build --no-restore --filter 'TestCategory!=ExternalNetwork'
 yarn install --frozen-lockfile --network-timeout 600000
 yarn lint
 yarn stylelint
@@ -64,6 +64,10 @@ yarn build --env production
 ```
 
 This mirrors the host CI's Debug path. For a host Release build, use `Configuration=Release` at restore and `-c Release` for build/tests. For Linux self-contained publication use the Docker path below, which also supplies the Posix platform and runtime identifier.
+
+[TESTING.md](TESTING.md) documents the full deterministic Core suite and separately
+opt-in live SkyHook/XEM/HTTP contracts. The filter excludes only external-service
+contracts, not database or other local integration tests.
 
 Build the **solution**, not individual projects: StyleCop configuration depends on `SolutionDir`. The standalone project invocation above runs only the official licensing target. The frontend requires `--env production` for a distributable bundle; a development bundle is not a deployment artifact.
 

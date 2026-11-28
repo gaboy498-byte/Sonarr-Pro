@@ -2,18 +2,20 @@
 using NUnit.Framework;
 using NzbDrone.Core.DataAugmentation.DailySeries;
 using NzbDrone.Core.Test.Framework;
-using NzbDrone.Test.Common.Categories;
 
 namespace NzbDrone.Core.Test.DataAugmentation.DailySeries
 {
     [TestFixture]
-    [IntegrationTest]
-    public class DailySeriesDataProxyFixture : CoreTest<DailySeriesDataProxy>
+    public class DailySeriesDataProxyFixture : HttpFixtureTest<DailySeriesDataProxy>
     {
         [SetUp]
         public void Setup()
         {
-            UseRealHttp();
+            Response = request =>
+            {
+                request.Url.FullUri.Should().Be("https://services.sonarr.tv/v1/dailyseries");
+                return JsonResponse(request, "[{\"tvdbId\":76104},{\"tvdbId\":75978}]");
+            };
         }
 
         [Test]

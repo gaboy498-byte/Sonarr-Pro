@@ -63,7 +63,20 @@ jobs:
         run: dotnet build src/Sonarr.sln -c Debug --no-restore
 
       - name: Test
-        run: dotnet test src/NzbDrone.Core.Test/Sonarr.Core.Test.csproj -c Debug --no-build --no-restore --logger "console;verbosity=minimal"
+        # Live-service contracts are opt-in; local DB/OS/security tests remain.
+        run: >-
+          dotnet test src/NzbDrone.Core.Test/Sonarr.Core.Test.csproj -c Debug --no-build --no-restore
+          --filter "TestCategory!=ExternalNetwork"
+          --logger "console;verbosity=minimal" --logger "trx;LogFileName=core.trx"
+          --results-directory TestResults
+
+      - name: Preserve backend test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
 
   frontend:
     name: Lint and build frontend

@@ -1,0 +1,782 @@
+{
+  "75978": {
+    "tvdbId": 75978,
+    "title": "Family Guy",
+    "slug": "family-guy",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "83462": {
+    "tvdbId": 83462,
+    "title": "Castle (2009)",
+    "slug": "castle-2009",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "266189": {
+    "tvdbId": 266189,
+    "title": "The Blacklist",
+    "slug": "the-blacklist",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "79099": {
+    "tvdbId": 79099,
+    "title": ".hack",
+    "slug": "dothack",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "78804": {
+    "tvdbId": 78804,
+    "title": "Doctor Who (2005)",
+    "slug": "doctor-who-2005",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "71663": {
+    "tvdbId": 71663,
+    "title": "The Simpsons",
+    "slug": "the-simpsons",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "75897": {
+    "tvdbId": 75897,
+    "title": "South Park",
+    "slug": "south-park",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "212961": {
+    "tvdbId": 212961,
+    "title": "Franklin & Bash",
+    "slug": "franklin-bash",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "73255": {
+    "tvdbId": 73255,
+    "title": "House",
+    "slug": "house",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "250487": {
+    "tvdbId": 250487,
+    "title": "Mr. D",
+    "slug": "mr-d",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "79494": {
+    "tvdbId": 79494,
+    "title": "Rob & Big",
+    "slug": "rob-big",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "70994": {
+    "tvdbId": 70994,
+    "title": "M*A*S*H",
+    "slug": "mash",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0000001",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  },
+  "79488": {
+    "tvdbId": 79488,
+    "title": "30 Rock",
+    "slug": "30-rock",
+    "overview": "Synthetic series overview.",
+    "firstAired": "2001-02-03",
+    "lastAired": "2002-04-05",
+    "status": "ended",
+    "runtime": 30,
+    "timeOfDay": {
+      "hours": 20,
+      "minutes": 30
+    },
+    "network": "Fixture Network",
+    "imdbId": "tt0496424",
+    "originalLanguage": "en",
+    "originalCountry": "US",
+    "contentRating": "tv-pg",
+    "rating": {
+      "count": 42,
+      "value": 8.5
+    },
+    "actors": [
+      {
+        "name": "Fixture Actor",
+        "character": "Fixture Character",
+        "image": "https://images.example.invalid/actor.jpg"
+      }
+    ],
+    "genres": ["Comedy"],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "https://images.example.invalid/poster.jpg"
+      }
+    ],
+    "seasons": [
+      {
+        "seasonNumber": 0,
+        "images": []
+      },
+      {
+        "seasonNumber": 1,
+        "images": []
+      }
+    ],
+    "episodes": [
+      {
+        "tvdbId": 10001,
+        "seasonNumber": 1,
+        "episodeNumber": 1,
+        "title": "Fixture Pilot",
+        "overview": "Synthetic episode overview.",
+        "airDate": "2001-02-03",
+        "airDateUtc": "2001-02-03T20:30:00Z",
+        "runtime": 30,
+        "image": "https://images.example.invalid/episode.jpg"
+      }
+    ]
+  }
+}
