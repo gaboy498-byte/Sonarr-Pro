@@ -1,4 +1,4 @@
-# Building the v2026.10 source
+# Building the fork from a selected source revision
 
 These instructions describe the committed CI/Docker build paths. They were checked against source for this documentation change, **not executed as a new build**. Existing release validation is linked in the [README](../README.md#recorded-validation-and-limitations).
 
@@ -9,13 +9,17 @@ These instructions describe the committed CI/Docker build paths. They were check
 - Frontend on the host: Node.js 20 and Yarn Classic, matching current CI. This is the release's toolchain, not a claim that every listed major remains vendor-supported.
 - Docker path: BuildKit-capable Docker with Linux containers. Host .NET, Node and Yarn are not needed for the image build; the host provisioning tools still are. Only Linux/amd64 runtime validation is recorded.
 
-Use the release tag for the released source:
+Use the immutable PR #6 merge for the client-discovery source described here:
 
 ```bash
 git clone https://github.com/gaboy498-byte/Sonarr-Pro.git
 cd Sonarr-Pro
-git checkout --detach v2026.10
+git checkout --detach 720451273b9b5a2481850bab4a68af9053d5b2ca
 ```
+
+For the older published release, choose `v2026.10` instead; it predates client-side
+magnet discovery. Proposed `v2026.11` is not tagged yet. Record `git rev-parse HEAD`
+and do not equate a floating branch with a release. See [CHANGELOG.md](../CHANGELOG.md).
 
 ## Prepare the hardened dependency
 
@@ -76,7 +80,7 @@ test -n "$context"
 docker build --platform linux/amd64 \
   --label org.opencontainers.image.source=https://github.com/gaboy498-byte/Sonarr-Pro \
   --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
-  --tag sonarr-pro-local:v2026.10 "$context"
+  --tag sonarr-pro-local:client-discovery "$context"
 ```
 
 The context helper copies tracked build inputs and the hash-approved public license; it excludes unrelated local files. It stages the verified MonoTorrent package and configuration for read-only BuildKit mounts. The Dockerfile restores with auditing, runs official licensing validation, publishes a self-contained backend and builds the production UI. Build-time dependency/license mounts are not copied wholesale into the final image; MonoTorrent's MIT notice is copied explicitly.
