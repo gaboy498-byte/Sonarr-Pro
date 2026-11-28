@@ -22,7 +22,7 @@ using NzbDrone.Test.Common;
 namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
 {
     [TestFixture]
-    public class QBittorrentFixture : DownloadClientFixtureBase<QBittorrent>
+    public partial class QBittorrentFixture : DownloadClientFixtureBase<QBittorrent>
     {
         [SetUp]
         public void Setup()
@@ -52,6 +52,156 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
             Mocker.GetMock<IQBittorrentProxySelector>()
                   .Setup(s => s.GetProxy(It.IsAny<QBittorrentSettings>(), It.IsAny<bool>()))
                   .Returns(Mocker.GetMock<IQBittorrentProxy>().Object);
+        }
+
+        [TestCase(ReleaseSourceType.Rss, "Rss")]
+        [TestCase(ReleaseSourceType.Search, "AutomaticSearch")]
+        [TestCase(ReleaseSourceType.InteractiveSearch, "InteractiveSearch")]
+        public async Task Download_should_emit_private_correlated_grab_route(ReleaseSourceType origin, string expected)
+        {
+            GivenFakeReleaseProtection(true);
+            GivenTorrentContents(new TorrentContentFile("Episode.mkv", 20000000));
+            Mocker.GetMock<IHttpClient>()
+                .Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
+                .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) => new HttpResponse(request, new HttpHeader(), new byte[] { 1 }));
+            var remote = CreateTorrentRemoteEpisode(title: "private-title-marker");
+            remote.Release.IndexerId = 11;
+            remote.ReleaseSource = origin;
+            using var target = new NLog.Targets.MemoryTarget(Guid.NewGuid().ToString("N")) { Layout = "${message}" };
+            var rule = new NLog.Config.LoggingRule("*", NLog.LogLevel.Info, target);
+            NLog.LogManager.Configuration.LoggingRules.Add(rule);
+            NLog.LogManager.ReconfigExistingLoggers();
+            try
+            {
+                await Subject.Download(remote, CreateIndexer());
+                await Subject.Download(remote, CreateIndexer());
+                var events = target.Logs.Where(s => s.StartsWith("TorrentGrab;", StringComparison.Ordinal)).ToArray();
+                events.Should().HaveCount(2);
+                events[0].Should().Contain("Origin=" + expected).And.Contain("IndexerId=11").And.Contain("Route=TorrentResponse")
+                    .And.Contain("Inspection=VerifiedClean").And.Contain("Submission=Succeeded");
+                events[0].Should().NotBe(events[1]);
+                string.Join(" ", events).Should().NotContain("private-title-marker").And.NotContain("http").And.NotContain("magnet:");
+            }
+            finally
+            {
+                NLog.LogManager.Configuration.LoggingRules.Remove(rule);
+                NLog.LogManager.ReconfigExistingLoggers();
+            }
+        }
+
+        private static async Task<string[]> CaptureGrabEvents(Func<Task> action)
+        {
+            using var target = new NLog.Targets.MemoryTarget(Guid.NewGuid().ToString("N")) { Layout = "${message}" };
+            var rule = new NLog.Config.LoggingRule("*", NLog.LogLevel.Info, target);
+            NLog.LogManager.Configuration.LoggingRules.Add(rule);
+            NLog.LogManager.ReconfigExistingLoggers();
+            try
+            {
+                await action();
+                return target.Logs.Where(s => s.StartsWith("TorrentGrab;", StringComparison.Ordinal)).ToArray();
+            }
+            finally
+            {
+                NLog.LogManager.Configuration.LoggingRules.Remove(rule);
+                NLog.LogManager.ReconfigExistingLoggers();
+            }
+        }
+
+        [TestCase("DirectMagnet", false)]
+        [TestCase("HttpRedirectToMagnet", false)]
+        [TestCase("HttpFallbackMagnet", true)]
+        public async Task Download_should_classify_magnet_routes_without_discovery(string route, bool unresolved)
+        {
+            GivenFakeReleaseProtection(true);
+            GivenTorrentContents(new TorrentContentFile("Episode.mkv", 20000000));
+            GivenResolvedMagnet(new byte[] { 1 });
+            var remote = CreateTorrentRemoteEpisode(title: "private-title-marker", includeTorrentUrl: route != "DirectMagnet", includeHttpTracker: true);
+            remote.ReleaseSource = ReleaseSourceType.Rss;
+            if (unresolved)
+            {
+                Mocker.GetMock<IMagnetMetadataResolver>().Setup(s => s.ResolveAsync(It.IsAny<MonoTorrent.MagnetLink>(), It.IsAny<System.Threading.CancellationToken>()))
+                    .ReturnsAsync(MagnetMetadataResolutionResult.Uninspectable(MagnetMetadataUninspectableReason.Timeout));
+            }
+
+            if (route == "HttpFallbackMagnet")
+            {
+                Mocker.GetMock<IHttpClient>().Setup(s => s.GetAsync(It.IsAny<HttpRequest>())).ThrowsAsync(new WebException("synthetic failure"));
+            }
+            else if (route == "HttpRedirectToMagnet")
+            {
+                var header = new HttpHeader();
+                header["Location"] = ((TorrentInfo)remote.Release).MagnetUrl;
+                Mocker.GetMock<IHttpClient>().Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
+                    .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) => new HttpResponse(request, header, Array.Empty<byte>(), HttpStatusCode.Found));
+            }
+
+            var events = await CaptureGrabEvents(async () => await Subject.Download(remote, CreateIndexer()));
+            events.Should().ContainSingle();
+            events[0].Should().Contain("Route=" + route).And.Contain("Submission=Succeeded")
+                .And.Contain("Inspection=DelegatedToDownloadClient")
+                .And.NotContain("private-title-marker").And.NotContain("http:").And.NotContain("magnet:");
+            if (route == "HttpFallbackMagnet")
+            {
+                ExceptionVerification.ExpectedErrors(1);
+                ExceptionVerification.ExpectedWarns(1);
+            }
+            else if (route == "DirectMagnet")
+            {
+                ExceptionVerification.ExpectedWarns(1);
+            }
+        }
+
+        [Test]
+        public async Task Download_should_report_client_submission_failure()
+        {
+            GivenFakeReleaseProtection(true);
+            GivenTorrentContents(new TorrentContentFile("Episode.mkv", 20000000));
+            Mocker.GetMock<IHttpClient>().Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
+                .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) => new HttpResponse(request, new HttpHeader(), new byte[] { 1 }));
+            Mocker.GetMock<IQBittorrentProxy>().Setup(s => s.AddTorrentFromFile(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()))
+                .Throws(new InvalidOperationException("private-failure-marker"));
+            var events = await CaptureGrabEvents(() =>
+            {
+                Assert.ThrowsAsync<InvalidOperationException>(async () => await Subject.Download(CreateTorrentRemoteEpisode(), CreateIndexer()));
+                return Task.CompletedTask;
+            });
+            events.Should().ContainSingle();
+            events[0].Should().Contain("Inspection=VerifiedClean").And.Contain("Submission=Failed").And.Contain("Result=Failed").And.NotContain("private-failure-marker");
+        }
+
+        [Test]
+        public async Task concurrent_grabs_should_keep_origins_routes_and_identifiers_separate()
+        {
+            GivenFakeReleaseProtection(true);
+            GivenTorrentContents(new TorrentContentFile("Episode.mkv", 20000000));
+            Mocker.GetMock<IHttpClient>().Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
+                .Returns(async (HttpRequest request, System.Threading.CancellationToken _) =>
+                {
+                    await Task.Delay(20, _);
+                    return new HttpResponse(request, new HttpHeader(), new byte[] { 1 });
+                });
+            Mocker.GetMock<IMagnetMetadataResolver>().Setup(s => s.ResolveAsync(It.IsAny<MonoTorrent.MagnetLink>(), It.IsAny<System.Threading.CancellationToken>()))
+                .Returns(async (MonoTorrent.MagnetLink _, System.Threading.CancellationToken token) =>
+                {
+                    await Task.Delay(10, token);
+                    return MagnetMetadataResolutionResult.Resolved(new byte[] { 1 });
+                });
+            var rss = CreateTorrentRemoteEpisode();
+            rss.ReleaseSource = ReleaseSourceType.Rss;
+            var interactive = CreateTorrentRemoteEpisode(includeTorrentUrl: false, includeHttpTracker: true);
+            interactive.ReleaseSource = ReleaseSourceType.InteractiveSearch;
+            var events = await CaptureGrabEvents(async () => await Task.WhenAll(Subject.Download(rss, CreateIndexer()), Subject.Download(interactive, CreateIndexer())));
+            events.Should().HaveCount(2);
+            events.Single(s => s.Contains("Origin=Rss")).Should().Contain("Route=TorrentResponse").And.Contain("Inspection=VerifiedClean");
+            events.Single(s => s.Contains("Origin=InteractiveSearch")).Should().Contain("Route=DirectMagnet").And.Contain("Inspection=DelegatedToDownloadClient");
+            events.Select(s => s.Split(';')[1]).Distinct().Should().HaveCount(2);
+            ExceptionVerification.ExpectedWarns(1);
+        }
+
+        [TearDown]
+        public void VerifyNoSonarrMagnetDiscovery()
+        {
+            Mocker.GetMock<IMagnetMetadataResolver>().Verify(s => s.ResolveAsync(It.IsAny<MonoTorrent.MagnetLink>(), It.IsAny<System.Threading.CancellationToken>()), Times.Never());
         }
 
         protected void GivenRedirectToMagnet()
@@ -143,22 +293,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
         }
 
         [Test]
-        public void Download_should_reject_suspicious_resolved_magnet_before_submission()
-        {
-            GivenFakeReleaseProtection(true);
-            GivenResolvedMagnet(new byte[] { 1, 2, 3 });
-            GivenTorrentContents(new TorrentContentFile("Episode.mkv.exe", 10000000));
-            var remoteEpisode = CreateTorrentRemoteEpisode(includeTorrentUrl: false, includeHttpTracker: true);
-
-            Assert.ThrowsAsync<FakeReleaseException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
-
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-
-            ExceptionVerification.ExpectedWarns(2);
-        }
-
-        [Test]
-        public async Task Download_should_submit_original_magnet_after_clean_metadata_inspection()
+        public async Task Download_should_submit_original_magnet_without_metadata_inspection()
         {
             GivenFakeReleaseProtection(true);
             GivenResolvedMagnet(new byte[] { 1, 2, 3 });
@@ -231,26 +366,6 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
         }
 
         [Test]
-        public void Download_should_reject_redirect_to_magnet_when_no_allowed_trackers_exist()
-        {
-            GivenFakeReleaseProtection(true);
-            var httpHeader = new HttpHeader();
-            httpHeader["Location"] = "magnet:?xt=urn:btih:ZPBPA2P6ROZPKRHK44D5OW6NHXU5Z6KR&tr=udp";
-            Mocker.GetMock<IHttpClient>()
-                .Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
-                .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) => new HttpResponse(request, httpHeader, Array.Empty<byte>(), System.Net.HttpStatusCode.SeeOther));
-            var remoteEpisode = CreateTorrentRemoteEpisode();
-
-            Assert.ThrowsAsync<ReleaseDownloadException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
-
-            Mocker.GetMock<ITorrentFileInfoReader>().Verify(s => s.GetContentsFromTorrentFile(It.IsAny<byte[]>()), Times.Never());
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromFile(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-
-            ExceptionVerification.ExpectedWarns(0);
-        }
-
-        [Test]
         public async Task Download_should_preserve_direct_udp_only_magnet_submission()
         {
             GivenFakeReleaseProtection(true);
@@ -264,34 +379,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
         }
 
         [Test]
-        public void Download_should_reject_suspicious_metadata_from_http_redirect_to_magnet()
-        {
-            GivenFakeReleaseProtection(true);
-            GivenResolvedMagnet(new byte[] { 1, 2, 3 });
-            GivenTorrentContents(new TorrentContentFile("Episode.mkv.exe", 10000000));
-            var magnet = "magnet:?xt=urn:btih:755248817d32b00cc853e633ecdc48e4c21bff15&tr=http%3A%2F%2Ftracker.example%2Fannounce&tr=udp%3A%2F%2Ftracker.example%3A6969";
-            var httpHeader = new HttpHeader();
-            httpHeader["Location"] = magnet;
-            Mocker.GetMock<IHttpClient>()
-                .Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
-                .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) => new HttpResponse(request, httpHeader, Array.Empty<byte>(), System.Net.HttpStatusCode.SeeOther));
-
-            var remoteEpisode = CreateTorrentRemoteEpisode(includeMagnetUrl: false);
-
-            Assert.ThrowsAsync<FakeReleaseException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
-
-            Mocker.GetMock<IMagnetMetadataResolver>().Verify(s => s.ResolveAsync(
-                It.Is<MonoTorrent.MagnetLink>(m => m.AnnounceUrls.Count == 1 && m.AnnounceUrls[0].StartsWith("http://", StringComparison.OrdinalIgnoreCase)),
-                It.IsAny<System.Threading.CancellationToken>()),
-                Times.Once());
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromFile(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-
-            ExceptionVerification.ExpectedWarns(1);
-        }
-
-        [Test]
-        public async Task Download_should_submit_redirect_magnet_after_clean_metadata_inspection()
+        public async Task Download_should_submit_redirect_magnet_without_metadata_inspection()
         {
             GivenFakeReleaseProtection(true);
             GivenResolvedMagnet(new byte[] { 1, 2, 3 });
@@ -318,53 +406,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
         }
 
         [Test]
-        public void Download_should_reject_uninspectable_metadata_from_http_redirect_to_magnet()
-        {
-            GivenFakeReleaseProtection(true);
-            Mocker.GetMock<IMagnetMetadataResolver>()
-                .Setup(s => s.ResolveAsync(It.IsAny<MonoTorrent.MagnetLink>(), It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(MagnetMetadataResolutionResult.Uninspectable(MagnetMetadataUninspectableReason.Timeout));
-            var magnet = "magnet:?xt=urn:btih:755248817d32b00cc853e633ecdc48e4c21bff15&tr=http%3A%2F%2Ftracker.example%2Fannounce";
-            var httpHeader = new HttpHeader();
-            httpHeader["Location"] = magnet;
-            Mocker.GetMock<IHttpClient>()
-                .Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
-                .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) => new HttpResponse(request, httpHeader, Array.Empty<byte>(), System.Net.HttpStatusCode.SeeOther));
-
-            var remoteEpisode = CreateTorrentRemoteEpisode(includeMagnetUrl: false);
-
-            var exception = Assert.ThrowsAsync<ReleaseDownloadException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
-
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-            exception.Message.Should().Contain("after an HTTP redirect");
-            ExceptionVerification.ExpectedWarns(0);
-        }
-
-        [TestCase(MagnetMetadataUninspectableReason.NoPeers)]
-        [TestCase(MagnetMetadataUninspectableReason.EngineFailure)]
-        public void Download_should_reject_any_uninspectable_metadata_from_http_redirect_to_magnet(MagnetMetadataUninspectableReason reason)
-        {
-            GivenFakeReleaseProtection(true);
-            Mocker.GetMock<IMagnetMetadataResolver>()
-                .Setup(s => s.ResolveAsync(It.IsAny<MonoTorrent.MagnetLink>(), It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(MagnetMetadataResolutionResult.Uninspectable(reason));
-            var magnet = "magnet:?xt=urn:btih:755248817d32b00cc853e633ecdc48e4c21bff15&tr=http%3A%2F%2Ftracker.example%2Fannounce";
-            var httpHeader = new HttpHeader();
-            httpHeader["Location"] = magnet;
-            Mocker.GetMock<IHttpClient>()
-                .Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
-                .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) => new HttpResponse(request, httpHeader, Array.Empty<byte>(), System.Net.HttpStatusCode.SeeOther));
-
-            var remoteEpisode = CreateTorrentRemoteEpisode(includeMagnetUrl: false);
-
-            Assert.ThrowsAsync<ReleaseDownloadException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
-
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-            ExceptionVerification.ExpectedWarns(0);
-        }
-
-        [Test]
-        public async Task Download_should_preserve_direct_magnet_fail_open_on_metadata_timeout()
+        public async Task Download_should_ignore_resolver_timeout_for_direct_magnets()
         {
             GivenFakeReleaseProtection(true);
             Mocker.GetMock<IMagnetMetadataResolver>()
@@ -379,7 +421,7 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
         }
 
         [Test]
-        public void Download_should_preserve_http_fallback_magnet_fail_open_on_metadata_timeout()
+        public void Download_should_ignore_resolver_timeout_for_fallback_magnets()
         {
             GivenFakeReleaseProtection(true);
             Mocker.GetMock<IMagnetMetadataResolver>()
@@ -395,35 +437,6 @@ namespace NzbDrone.Core.Test.Download.DownloadClientTests.QBittorrentTests
             Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Once());
             ExceptionVerification.ExpectedErrors(1);
             ExceptionVerification.ExpectedWarns(1);
-        }
-
-        [Test]
-        public void Download_should_keep_http_redirect_recursion_strict_only_at_final_magnet_redirect()
-        {
-            GivenFakeReleaseProtection(true);
-            Mocker.GetMock<IMagnetMetadataResolver>()
-                .Setup(s => s.ResolveAsync(It.IsAny<MonoTorrent.MagnetLink>(), It.IsAny<System.Threading.CancellationToken>()))
-                .ReturnsAsync(MagnetMetadataResolutionResult.Uninspectable(MagnetMetadataUninspectableReason.Timeout));
-            var magnet = "magnet:?xt=urn:btih:755248817d32b00cc853e633ecdc48e4c21bff15&tr=http%3A%2F%2Ftracker.example%2Fannounce";
-            var firstHeader = new HttpHeader();
-            firstHeader["Location"] = "http://test.sonarr.tv/second.torrent";
-            var secondHeader = new HttpHeader();
-            secondHeader["Location"] = magnet;
-            var responseNumber = 0;
-            Mocker.GetMock<IHttpClient>()
-                .Setup(s => s.GetAsync(It.IsAny<HttpRequest>()))
-                .ReturnsAsync((HttpRequest request, System.Threading.CancellationToken _) =>
-                    responseNumber++ == 0
-                        ? new HttpResponse(request, firstHeader, Array.Empty<byte>(), System.Net.HttpStatusCode.Found)
-                        : new HttpResponse(request, secondHeader, Array.Empty<byte>(), System.Net.HttpStatusCode.SeeOther));
-
-            var remoteEpisode = CreateTorrentRemoteEpisode(includeMagnetUrl: false);
-
-            Assert.ThrowsAsync<ReleaseDownloadException>(async () => await Subject.Download(remoteEpisode, CreateIndexer()));
-
-            Mocker.GetMock<IQBittorrentProxy>().Verify(s => s.AddTorrentFromUrl(It.IsAny<string>(), It.IsAny<TorrentSeedConfiguration>(), It.IsAny<QBittorrentSettings>()), Times.Never());
-            Mocker.GetMock<IHttpClient>().Verify(s => s.GetAsync(It.IsAny<HttpRequest>()), Times.Exactly(2));
-            ExceptionVerification.ExpectedWarns(0);
         }
 
         [Test]

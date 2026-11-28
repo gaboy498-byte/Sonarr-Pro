@@ -11,6 +11,7 @@ using NzbDrone.Common.Http;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Http.CloudFlare;
 using NzbDrone.Core.Indexers.Exceptions;
+using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.IndexerSearch.Definitions;
 using NzbDrone.Core.Localization;
 using NzbDrone.Core.Parser;
@@ -138,6 +139,13 @@ namespace NzbDrone.Core.Indexers
                 var parser = GetParser();
 
                 var pageableRequestChain = pageableRequestChainSelector(generator);
+                if (SearchDiagnostics.IsActive)
+                {
+                    foreach (var query in pageableRequestChain.GetAllTiers())
+                    {
+                        SearchDiagnostics.RecordQueryPlan(query.IsTitleQuery, query.IsAlternateTitleQuery);
+                    }
+                }
 
                 var fullyUpdated = false;
                 ReleaseInfo lastReleaseInfo = null;
@@ -152,13 +160,24 @@ namespace NzbDrone.Core.Indexers
 
                     foreach (var pageableRequest in pageableRequests)
                     {
+                        using var queryTiming = SearchDiagnostics.BeginQuery(pageableRequest.IsTitleQuery, pageableRequest.IsAlternateTitleQuery);
                         var pagedReleases = new List<ReleaseInfo>();
 
                         foreach (var request in pageableRequest)
                         {
                             url = request.Url.FullUri;
 
-                            var page = await FetchPage(request, parser);
+                            using var requestTiming = SearchDiagnostics.BeginRequest(request.HttpRequest);
+                            IList<ReleaseInfo> page;
+                            try
+                            {
+                                page = await FetchPage(request, parser);
+                            }
+                            catch (Exception ex)
+                            {
+                                requestTiming?.Fail(ex);
+                                throw;
+                            }
 
                             pagedReleases.AddRange(page);
 
@@ -223,6 +242,7 @@ namespace NzbDrone.Core.Indexers
             }
             catch (WebException webException)
             {
+                SearchDiagnostics.Failure(webException);
                 if (webException.Status is WebExceptionStatus.NameResolutionFailure or WebExceptionStatus.ConnectFailure)
                 {
                     _indexerStatusService.RecordConnectionFailure(Definition.Id);
@@ -244,6 +264,7 @@ namespace NzbDrone.Core.Indexers
             }
             catch (TooManyRequestsException ex)
             {
+                SearchDiagnostics.Failure(ex);
                 var retryTime = ex.RetryAfter != TimeSpan.Zero ? ex.RetryAfter : minimumBackoff;
                 _indexerStatusService.RecordFailure(Definition.Id, retryTime);
 
@@ -251,6 +272,7 @@ namespace NzbDrone.Core.Indexers
             }
             catch (HttpException ex)
             {
+                SearchDiagnostics.Failure(ex);
                 _indexerStatusService.RecordFailure(Definition.Id);
                 if (ex.Response.HasHttpServerError)
                 {
@@ -263,18 +285,21 @@ namespace NzbDrone.Core.Indexers
             }
             catch (RequestLimitReachedException ex)
             {
+                SearchDiagnostics.Failure(ex);
                 var retryTime = ex.RetryAfter != TimeSpan.Zero ? ex.RetryAfter : minimumBackoff;
                 _indexerStatusService.RecordFailure(Definition.Id, retryTime);
 
                 _logger.Warn("API Request Limit reached for {0}. Disabled for {1}", this, retryTime);
             }
-            catch (ApiKeyException)
+            catch (ApiKeyException ex)
             {
+                SearchDiagnostics.Failure(ex);
                 _indexerStatusService.RecordFailure(Definition.Id);
                 _logger.Warn("Invalid API Key for {0} {1}", this, url);
             }
             catch (CloudFlareCaptchaException ex)
             {
+                SearchDiagnostics.Failure(ex);
                 _indexerStatusService.RecordFailure(Definition.Id);
                 ex.WithData("FeedUrl", url);
                 if (ex.IsExpired)
@@ -288,16 +313,19 @@ namespace NzbDrone.Core.Indexers
             }
             catch (TaskCanceledException ex)
             {
+                SearchDiagnostics.Failure(ex);
                 _indexerStatusService.RecordFailure(Definition.Id);
                 _logger.Warn(ex, "Unable to connect to indexer, possibly due to a timeout. {0}", url);
             }
             catch (IndexerException ex)
             {
+                SearchDiagnostics.Failure(ex);
                 _indexerStatusService.RecordFailure(Definition.Id);
                 _logger.Warn(ex, "{0}", url);
             }
             catch (Exception ex)
             {
+                SearchDiagnostics.Failure(ex);
                 _indexerStatusService.RecordFailure(Definition.Id);
                 ex.WithData("FeedUrl", url);
                 _logger.Error(ex, "An error occurred while processing feed. {0}", url);

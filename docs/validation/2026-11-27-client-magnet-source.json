@@ -1,0 +1,132 @@
+{
+  "base_revision": "9663e7d6edb9eff8cafa34d5d2751b62f5fb7f1b",
+  "working_image_tag": "sonarr-pro-matt:client-magnet-discovery-20261127-8bca803eba-7323",
+  "working_image_id": "sha256:cb9e501f810dde2287e34b0863a7b2f05ca01d2f92a2acbd89616e1071accc1e",
+  "build_patch_sha256": "cfd28f392b1102db416bf6bffe55ee05b05c12065f5bc10697c70684d07cbef2",
+  "original_tracked_patch_files": [
+    "src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs",
+    "src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs",
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/MagnetMetadataResolverFixture.cs",
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/RuntimeProbe/run.py",
+    "src/NzbDrone.Core/Download/DownloadService.cs",
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataDiagnostics.cs",
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataResolver.cs",
+    "src/NzbDrone.Core/Download/TorrentClientBase.cs"
+  ],
+  "original_untracked_source_files_in_hash_order": [
+    "src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/MagnetClientDiscoveryFixture.cs",
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/MagnetMetadataDiscoveryFixture.cs",
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/MagnetMetadataTrackerFailoverFixture.cs",
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/RuntimeProbe/PeerExchange.cs.template",
+    "src/NzbDrone.Core.Test/Download/TorrentGrabDiagnosticsFixture.cs",
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataAnnounceCancellation.cs",
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataDiscoveryObserver.cs",
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataTrackerFailover.cs",
+    "src/NzbDrone.Core/Download/TorrentGrabDiagnostics.cs",
+    "src/NzbDrone.Core/Exceptions/MagnetSubmissionUncertainException.cs"
+  ],
+  "original_diff_sha256": "915c8d9f5f5c56876d9d50b36ee5d5638098897f3c7d716285b0adff9d4f7d12",
+  "hash_recipe": "SHA256(original git diff --binary HEAD bytes at base + original untracked source file bytes in listed order). This identifies original build inputs, not the publication commit. Git normalizes text line endings; committed blob checksums are recorded separately.",
+  "files": {
+    "src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/QBittorrentFixture.cs": {
+      "build_input_sha256": "77e51521237113e64743e272612f67d5cc75fe0de9993c449f83eddf3c3393ba",
+      "git_blob_content_sha256": "82100f2d483f75c8399ae700a389816e2124a6100ddc3cf1b1752b0fab95b86b",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/DownloadServiceFixture.cs": {
+      "build_input_sha256": "e3423c58e09584d10add2bbc478f0289784ca4dfd897a431c55e506d1dece4fe",
+      "git_blob_content_sha256": "84ff554411fafee1ca68a42cf7b40be467a4f192fa8e9be65e12a18d4b6e9649",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/MagnetMetadataResolverFixture.cs": {
+      "build_input_sha256": "3ef7d3eedbf6a729fad4d690e242f9572e96b487dbe7148e2c1a48418778ca5a",
+      "git_blob_content_sha256": "a9a0c9796e27accf6169f20c3d719051e7612799e72ac5b23025ba8fe68fb69b",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/RuntimeProbe/run.py": {
+      "build_input_sha256": "13fc6397b9b6b54f9bc46d57649af0c973790d3fe8b9933e8d07542a318a1240",
+      "git_blob_content_sha256": "d5857d519b0c1c0d7aec1426cda0dee90e3b6e685d4c2523a7b1ce287ea2e79f",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/DownloadService.cs": {
+      "build_input_sha256": "cb090bfb7b23a4eec4d7148e514bfd6856915d02858cff88dcc955039c40c632",
+      "git_blob_content_sha256": "efc56e35394dc7232f1deb5dd4e813c84beeb80cda5bc0e8ae27573ad4bc7d17",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataDiagnostics.cs": {
+      "build_input_sha256": "397f165521e29689eccb9c1a1d673cba8c69519125e7de9d4ac25980b64bb5b9",
+      "git_blob_content_sha256": "a4f17510edd3463411b262771c1d0a3f34dadd4d5cae8d5ab302ef25f6c9e411",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataResolver.cs": {
+      "build_input_sha256": "e8cbf98690308234e51d6de391c357496609fbf4392f56739cb255e9d4a8708f",
+      "git_blob_content_sha256": "3bdf7a06a2c3dcbf4c921fd1e05828d4552e6ddbe94d32b3c6bb0cac989516f3",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/TorrentClientBase.cs": {
+      "build_input_sha256": "a8a9cc4a7950d12091218cc6a5e9a507c68e713f98ac7f1e3c6f717c8e873082",
+      "git_blob_content_sha256": "6b66fffd4a76231b91596f4d9843f93c487ef5135aa06d5f28c2c60bc8b7a2d8",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/DownloadClientTests/QBittorrentTests/MagnetClientDiscoveryFixture.cs": {
+      "build_input_sha256": "572e3c8fcc22912d565171dd9570aa0cb115fdb3f643a7ac3191639a82c838b2",
+      "git_blob_content_sha256": "6aa35d32fc0953b85b2366286d083bce6031e3c7864cf4440f94f4d2d851581a",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/MagnetMetadataDiscoveryFixture.cs": {
+      "build_input_sha256": "1f9b430943c290107873970bd2063e1f89021daa4ce0fcd55a0e11fc193d6485",
+      "git_blob_content_sha256": "e7f0eabda741d2e1ae576502832a26936784313237e41660ff2db6303dcb1037",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/MagnetMetadataTrackerFailoverFixture.cs": {
+      "build_input_sha256": "08c755a54f5893f63f1f2c0c76af643b0c4c04b34a5136044fd3667c877cf0c0",
+      "git_blob_content_sha256": "08c755a54f5893f63f1f2c0c76af643b0c4c04b34a5136044fd3667c877cf0c0",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/RuntimeProbe/PeerExchange.cs.template": {
+      "build_input_sha256": "63381960f3b4880e23e88b6669b4979cd63b7dc4ae223bd6ff2097dd04d201b8",
+      "git_blob_content_sha256": "0a3731252b8f61fadd54ad9ffb550cf77784774eaf92c215bb68220f557c94d1",
+      "publication_test_update": true
+    },
+    "src/NzbDrone.Core.Test/Download/TorrentGrabDiagnosticsFixture.cs": {
+      "build_input_sha256": "7713d7e467f26d108458cb77ed68e67096460ad13c8071effe143f5630618ec6",
+      "git_blob_content_sha256": "7713d7e467f26d108458cb77ed68e67096460ad13c8071effe143f5630618ec6",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataAnnounceCancellation.cs": {
+      "build_input_sha256": "18777f0145453c4a34c111d9eb752294a95dcc1f9decb9527bbfd027a5644090",
+      "git_blob_content_sha256": "18777f0145453c4a34c111d9eb752294a95dcc1f9decb9527bbfd027a5644090",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataDiscoveryObserver.cs": {
+      "build_input_sha256": "1fe530ee37747a1813f5b81428f3dc32eea8936c6bb87a11490bb3c7f6800c17",
+      "git_blob_content_sha256": "c953708c38f89deffe3321acd8c110cb40d6de47d3d5b58f2096b18d9fae0ea0",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/MagnetMetadata/MagnetMetadataTrackerFailover.cs": {
+      "build_input_sha256": "e357833ed47054731c33238b92bea82a59006a0ba7ca882bb5788444469094b7",
+      "git_blob_content_sha256": "e357833ed47054731c33238b92bea82a59006a0ba7ca882bb5788444469094b7",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Download/TorrentGrabDiagnostics.cs": {
+      "build_input_sha256": "02fc29e54cc01aa081b8c29a5abb381b8b48e1a71deccf968894c2180dab70e5",
+      "git_blob_content_sha256": "5bdb2af71e006a0cb6c934cd384ccc0eb96c448de25dc96ba076152eb24e860b",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core/Exceptions/MagnetSubmissionUncertainException.cs": {
+      "build_input_sha256": "1f947d5b6b25d62d4d54d3f11cd212671b22ae02cf69882c3d8895aec5edb6bd",
+      "git_blob_content_sha256": "1f947d5b6b25d62d4d54d3f11cd212671b22ae02cf69882c3d8895aec5edb6bd",
+      "publication_test_update": false
+    },
+    "src/NzbDrone.Core.Test/Download/MagnetMetadata/MagnetRedirectDiagnosticsFixture.cs": {
+      "build_input_sha256": "397939a166d8b3c0432095ac96fda844bb3e93049116516773bf175c8c77b0d7",
+      "git_blob_content_sha256": "cfd451713015a95837923610222f7b75308ca407a5662330561bd0659ba794f8",
+      "publication_test_update": true
+    }
+  },
+  "publication_only_changes": [
+    "Updated inherited redirect diagnostics tests to delegation policy",
+    "README, security boundaries and source provenance documentation"
+  ],
+  "application_source_matches_working_build": true
+}

@@ -11,6 +11,7 @@ using NzbDrone.Core.Download;
 using NzbDrone.Core.Download.Clients;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Indexers;
+using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Parser.Model;
 using NzbDrone.Core.Test.Framework;
 using NzbDrone.Core.Tv;
@@ -76,6 +77,34 @@ namespace NzbDrone.Core.Test.Download
             mock.SetupGet(v => v.Protocol).Returns(DownloadProtocol.Torrent);
 
             return mock;
+        }
+
+        [Test]
+        public async Task torrent_submission_should_preserve_download_id_in_grabbed_history_event()
+        {
+            const string downloadId = "0123456789ABCDEF0123456789ABCDEF01234567";
+            _parseResult.Release.DownloadProtocol = DownloadProtocol.Torrent;
+            var client = WithTorrentClient();
+            client.Setup(s => s.Download(_parseResult, It.IsAny<IIndexer>())).ReturnsAsync(downloadId);
+
+            await Subject.DownloadReport(_parseResult, null);
+
+            client.Verify(s => s.Download(_parseResult, It.IsAny<IIndexer>()), Times.Once());
+            Mocker.GetMock<IEventAggregator>().Verify(s => s.PublishEvent(It.Is<EpisodeGrabbedEvent>(e => e.DownloadId == downloadId)), Times.Once());
+        }
+
+        [Test]
+        public void rejected_duplicate_torrent_should_not_retry_or_publish_grabbed_history()
+        {
+            _parseResult.Release.DownloadProtocol = DownloadProtocol.Torrent;
+            var client = WithTorrentClient();
+            client.Setup(s => s.Download(_parseResult, It.IsAny<IIndexer>()))
+                .ThrowsAsync(new DownloadClientRejectedReleaseException(_parseResult.Release, "Synthetic duplicate"));
+
+            Assert.ThrowsAsync<DownloadClientRejectedReleaseException>(() => Subject.DownloadReport(_parseResult, null));
+
+            client.Verify(s => s.Download(_parseResult, It.IsAny<IIndexer>()), Times.Once());
+            VerifyEventNotPublished<EpisodeGrabbedEvent>();
         }
 
         [Test]

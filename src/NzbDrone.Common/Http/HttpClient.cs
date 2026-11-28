@@ -149,14 +149,22 @@ namespace NzbDrone.Common.Http
 
             if (request.RateLimit != TimeSpan.Zero)
             {
-                await _rateLimitService.WaitAndPulseAsync(request.Url.Host, request.RateLimitKey, request.RateLimit);
+                using (HttpTimingContext.Measure(HttpTimingPhase.RateLimit))
+                {
+                    await _rateLimitService.WaitAndPulseAsync(request.Url.Host, request.RateLimitKey, request.RateLimit);
+                }
             }
 
             _logger.Trace(request);
 
             var stopWatch = Stopwatch.StartNew();
 
-            var response = await _httpDispatcher.GetResponseAsync(request, cookieContainer, cancellationToken);
+            HttpResponse response;
+            using (var timing = HttpTimingContext.Measure(HttpTimingPhase.Response))
+            {
+                response = await _httpDispatcher.GetResponseAsync(request, cookieContainer, cancellationToken);
+                timing?.ResponseCode((int)response.StatusCode);
+            }
 
             HandleResponseCookies(response, cookieContainer);
 

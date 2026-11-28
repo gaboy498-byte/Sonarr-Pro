@@ -1,6 +1,6 @@
 using System;
-using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Threading.Tasks;
 using MonoTorrent;
 using NLog;
@@ -35,7 +35,6 @@ namespace NzbDrone.Core.Download
         protected readonly IHttpClient _httpClient;
         private readonly IBlocklistService _blocklistService;
         protected readonly ITorrentFileInfoReader _torrentFileInfoReader;
-        private readonly IMagnetMetadataResolver _magnetMetadataResolver;
 
         // Constructed directly rather than injected: the inspector's only dependency is the
         // logger, and adding a constructor parameter would churn all 13 torrent client
@@ -57,7 +56,8 @@ namespace NzbDrone.Core.Download
             _httpClient = httpClient;
             _blocklistService = blocklistService;
             _torrentFileInfoReader = torrentFileInfoReader;
-            _magnetMetadataResolver = magnetMetadataResolver;
+
+            // Retain the constructor contract for torrent clients; grabbing never invokes discovery.
             _fakeReleaseInspector = new FakeReleaseInspector(logger);
         }
 
@@ -70,12 +70,41 @@ namespace NzbDrone.Core.Download
 
         public override async Task<string> Download(RemoteEpisode remoteEpisode, IIndexer indexer)
         {
+            var diagnostics = new TorrentGrabDiagnostics(remoteEpisode);
+            try
+            {
+                var result = await DownloadWithDiagnostics(remoteEpisode, indexer, diagnostics);
+                diagnostics.Completed = true;
+                return result;
+            }
+            catch (FakeReleaseException)
+            {
+                diagnostics.Inspection = TorrentGrabInspection.Rejected;
+                throw;
+            }
+            catch (System.OperationCanceledException)
+            {
+                if (diagnostics.Inspection == TorrentGrabInspection.InProgress)
+                {
+                    diagnostics.Inspection = TorrentGrabInspection.Cancelled;
+                }
+
+                throw;
+            }
+            finally
+            {
+                _logger.Info("{0}", diagnostics);
+            }
+        }
+
+        private async Task<string> DownloadWithDiagnostics(RemoteEpisode remoteEpisode, IIndexer indexer, TorrentGrabDiagnostics diagnostics)
+        {
             var torrentInfo = remoteEpisode.Release as TorrentInfo;
 
             string magnetUrl = null;
             string torrentUrl = null;
 
-            if (remoteEpisode.Release.DownloadUrl.IsNotNullOrWhiteSpace() && remoteEpisode.Release.DownloadUrl.StartsWith("magnet:"))
+            if (remoteEpisode.Release.DownloadUrl.IsNotNullOrWhiteSpace() && remoteEpisode.Release.DownloadUrl.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
             {
                 magnetUrl = remoteEpisode.Release.DownloadUrl;
             }
@@ -97,12 +126,12 @@ namespace NzbDrone.Core.Download
 
                 if (torrentUrl.IsNotNullOrWhiteSpace())
                 {
-                    return await DownloadFromWebUrl(remoteEpisode, indexer, torrentUrl, magnetUrl);
+                    return await DownloadFromWebUrl(remoteEpisode, indexer, torrentUrl, diagnostics, magnetUrl);
                 }
 
                 if (magnetUrl.IsNotNullOrWhiteSpace())
                 {
-                    _logger.Warn("Release '{0}' has no inspectable torrent URL; fake-release content inspection was not performed", remoteEpisode.Release.Title);
+                    _logger.Warn("Magnet file-list inspection is delegated to the download client; Sonarr did not inspect its contents.");
                 }
             }
 
@@ -112,7 +141,7 @@ namespace NzbDrone.Core.Download
                 {
                     try
                     {
-                        return await DownloadFromWebUrl(remoteEpisode, indexer, torrentUrl);
+                        return await DownloadFromWebUrl(remoteEpisode, indexer, torrentUrl, diagnostics);
                     }
                     catch (Exception ex)
                     {
@@ -129,7 +158,7 @@ namespace NzbDrone.Core.Download
                 {
                     try
                     {
-                        return await DownloadFromMagnetUrl(remoteEpisode, indexer, magnetUrl);
+                        return await DownloadFromMagnetUrl(remoteEpisode, indexer, magnetUrl, diagnostics);
                     }
                     catch (NotSupportedException ex)
                     {
@@ -143,7 +172,7 @@ namespace NzbDrone.Core.Download
                 {
                     try
                     {
-                        return await DownloadFromMagnetUrl(remoteEpisode, indexer, magnetUrl);
+                        return await DownloadFromMagnetUrl(remoteEpisode, indexer, magnetUrl, diagnostics);
                     }
                     catch (NotSupportedException ex)
                     {
@@ -158,16 +187,17 @@ namespace NzbDrone.Core.Download
 
                 if (torrentUrl.IsNotNullOrWhiteSpace())
                 {
-                    return await DownloadFromWebUrl(remoteEpisode, indexer, torrentUrl);
+                    return await DownloadFromWebUrl(remoteEpisode, indexer, torrentUrl, diagnostics);
                 }
             }
 
             return null;
         }
 
-        private async Task<string> DownloadFromWebUrl(RemoteEpisode remoteEpisode, IIndexer indexer, string torrentUrl, string fallbackMagnetUrl = null)
+        private async Task<string> DownloadFromWebUrl(RemoteEpisode remoteEpisode, IIndexer indexer, string torrentUrl, TorrentGrabDiagnostics diagnostics, string fallbackMagnetUrl = null, int redirectCount = 0)
         {
-            byte[] torrentFile = null;
+            ValidateTorrentUrl(remoteEpisode, torrentUrl);
+            HttpResponse response;
 
             try
             {
@@ -176,44 +206,19 @@ namespace NzbDrone.Core.Download
                 request.Headers.Accept = "application/x-bittorrent";
                 request.AllowAutoRedirect = false;
 
-                var response = await RetryStrategy
+                response = await RetryStrategy
                     .ExecuteAsync(static async (state, token) => await state._httpClient.GetAsync(state.request, token), (_httpClient, request))
                     .ConfigureAwait(false);
-
-                if (response.StatusCode == HttpStatusCode.MovedPermanently ||
-                    response.StatusCode == HttpStatusCode.Found ||
-                    response.StatusCode == HttpStatusCode.SeeOther)
-                {
-                    var locationHeader = response.Headers.GetSingleValue("Location");
-
-                    _logger.Trace("Torrent request received a redirect; the Location header is omitted from diagnostics.");
-
-                    if (locationHeader != null)
-                    {
-                        if (locationHeader.StartsWith("magnet:"))
-                        {
-                            _logger.Trace("Torrent URL redirected to a magnet; continuing through magnet metadata inspection");
-                            return await DownloadFromMagnetUrl(remoteEpisode, indexer, locationHeader, MagnetDownloadContext.HttpRedirectToMagnet);
-                        }
-
-                        request.Url += new HttpUri(locationHeader);
-
-                        return await DownloadFromWebUrl(remoteEpisode, indexer, request.Url.ToString(), fallbackMagnetUrl);
-                    }
-
-                    throw new WebException("Remote website tried to redirect without providing a location.");
-                }
-
-                torrentFile = response.ResponseData;
-
-                _logger.Debug("Downloading torrent for episode '{0}' finished ({1} bytes from {2})", remoteEpisode.Release.Title, torrentFile.Length, torrentUrl);
             }
             catch (HttpException ex)
             {
+                // Security rejections must never become HTTP-error magnet fallbacks.
+                ValidateTorrentResponse(remoteEpisode, ex.Response);
+
                 if (ex.Response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
                 {
                     _logger.Error(ex, "Downloading torrent file for episode '{0}' failed since it no longer exists ({1})", remoteEpisode.Release.Title, torrentUrl);
-                    return await FallbackToMagnetOrThrow(remoteEpisode, indexer, fallbackMagnetUrl, new ReleaseUnavailableException(remoteEpisode.Release, "Downloading torrent failed", ex));
+                    return await FallbackToMagnetOrThrow(remoteEpisode, indexer, fallbackMagnetUrl, diagnostics, new ReleaseUnavailableException(remoteEpisode.Release, "Downloading torrent failed", ex));
                 }
 
                 if ((int)ex.Response.StatusCode == 429)
@@ -225,22 +230,58 @@ namespace NzbDrone.Core.Download
                     _logger.Error(ex, "Downloading torrent file for episode '{0}' failed ({1})", remoteEpisode.Release.Title, torrentUrl);
                 }
 
-                return await FallbackToMagnetOrThrow(remoteEpisode, indexer, fallbackMagnetUrl, new ReleaseDownloadException(remoteEpisode.Release, "Downloading torrent failed", ex));
+                return await FallbackToMagnetOrThrow(remoteEpisode, indexer, fallbackMagnetUrl, diagnostics, new ReleaseDownloadException(remoteEpisode.Release, "Downloading torrent failed", ex));
             }
             catch (WebException ex)
             {
                 _logger.Error(ex, "Downloading torrent file for episode '{0}' failed ({1})", remoteEpisode.Release.Title, torrentUrl);
 
-                return await FallbackToMagnetOrThrow(remoteEpisode, indexer, fallbackMagnetUrl, new ReleaseDownloadException(remoteEpisode.Release, "Downloading torrent failed", ex));
+                return await FallbackToMagnetOrThrow(remoteEpisode, indexer, fallbackMagnetUrl, diagnostics, new ReleaseDownloadException(remoteEpisode.Release, "Downloading torrent failed", ex));
             }
+
+            ValidateTorrentResponse(remoteEpisode, response);
+
+            if (response.HasHttpRedirect)
+            {
+                if (redirectCount >= 5)
+                {
+                    throw new ReleaseDownloadException(remoteEpisode.Release, "Torrent redirect limit exceeded; nothing was submitted.");
+                }
+
+                var location = response.Headers.GetSingleValue("Location");
+                if (string.IsNullOrWhiteSpace(location))
+                {
+                    throw new ReleaseDownloadException(remoteEpisode.Release, "Torrent redirect has no destination; nothing was submitted.");
+                }
+
+                if (location.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Submission is deliberately outside the HTTP fetch catch blocks: an ambiguous
+                    // client failure must never trigger a second submission through HTTP fallback.
+                    return await DownloadFromMagnetUrl(remoteEpisode, indexer, location, diagnostics, MagnetDownloadContext.HttpRedirectToMagnet);
+                }
+
+                var destination = new Uri(new Uri(torrentUrl), location).AbsoluteUri;
+                return await DownloadFromWebUrl(remoteEpisode, indexer, destination, diagnostics, fallbackMagnetUrl, redirectCount + 1);
+            }
+
+            if ((int)response.StatusCode < 200 || (int)response.StatusCode >= 300)
+            {
+                throw new ReleaseDownloadException(remoteEpisode.Release, "Unexpected torrent HTTP response; nothing was submitted.");
+            }
+
+            var torrentFile = response.ResponseData;
+            diagnostics.Route = TorrentGrabRoute.TorrentResponse;
 
             var filename = string.Format("{0}.torrent", FileNameBuilder.CleanFileName(remoteEpisode.Release.Title));
             var hash = _torrentFileInfoReader.GetHashFromTorrentFile(torrentFile);
 
             EnsureReleaseIsNotBlocklisted(remoteEpisode, indexer, hash);
-            EnsureReleaseIsNotFake(remoteEpisode, torrentFile);
+            diagnostics.Inspection = EnsureReleaseIsNotFake(remoteEpisode, torrentFile);
 
+            diagnostics.Submission = TorrentGrabSubmission.Started;
             var actualHash = AddFromTorrentFile(remoteEpisode, hash, filename, torrentFile);
+            diagnostics.Submission = TorrentGrabSubmission.Succeeded;
 
             if (actualHash.IsNotNullOrWhiteSpace() && hash != actualHash)
             {
@@ -253,7 +294,7 @@ namespace NzbDrone.Core.Download
             return actualHash;
         }
 
-        private Task<string> FallbackToMagnetOrThrow(RemoteEpisode remoteEpisode, IIndexer indexer, string magnetUrl, Exception exception)
+        private Task<string> FallbackToMagnetOrThrow(RemoteEpisode remoteEpisode, IIndexer indexer, string magnetUrl, TorrentGrabDiagnostics diagnostics, Exception exception)
         {
             if (magnetUrl.IsNullOrWhiteSpace())
             {
@@ -261,14 +302,21 @@ namespace NzbDrone.Core.Download
             }
 
             _logger.Warn(exception, "Unable to inspect torrent for '{0}', falling back to uninspectable magnet route", remoteEpisode.Release.Title);
-            return DownloadFromMagnetUrl(remoteEpisode, indexer, magnetUrl, MagnetDownloadContext.HttpFallbackMagnet);
+            return DownloadFromMagnetUrl(remoteEpisode, indexer, magnetUrl, diagnostics, MagnetDownloadContext.HttpFallbackMagnet);
         }
 
-        private async Task<string> DownloadFromMagnetUrl(RemoteEpisode remoteEpisode,
+        private Task<string> DownloadFromMagnetUrl(RemoteEpisode remoteEpisode,
             IIndexer indexer,
             string magnetUrl,
+            TorrentGrabDiagnostics diagnostics,
             MagnetDownloadContext context = MagnetDownloadContext.DirectMagnet)
         {
+            diagnostics.Route = context switch
+            {
+                MagnetDownloadContext.HttpRedirectToMagnet => TorrentGrabRoute.HttpRedirectToMagnet,
+                MagnetDownloadContext.HttpFallbackMagnet => TorrentGrabRoute.HttpFallbackMagnet,
+                _ => TorrentGrabRoute.DirectMagnet
+            };
             string hash = null;
             string actualHash = null;
             MagnetLink originalMagnet;
@@ -291,42 +339,24 @@ namespace NzbDrone.Core.Download
             {
                 EnsureReleaseIsNotBlocklisted(remoteEpisode, indexer, hash);
 
-                if (_configService.EnableFakeReleaseProtection)
+                // Parsing validates identity, not the magnet's contents. The configured client
+                // owns all tracker/peer activity and metadata discovery for this route.
+                diagnostics.Inspection = TorrentGrabInspection.DelegatedToDownloadClient;
+
+                diagnostics.Submission = TorrentGrabSubmission.Started;
+                try
                 {
-                    var resolutionMagnet = MagnetMetadataResolver.CreateResolutionMagnet(originalMagnet);
-
-                    if (resolutionMagnet.AnnounceUrls.Count > 0)
-                    {
-                        var resolutionStopwatch = Stopwatch.StartNew();
-                        var resolution = await _magnetMetadataResolver.ResolveAsync(resolutionMagnet, System.Threading.CancellationToken.None);
-                        resolutionStopwatch.Stop();
-
-                        if (resolution?.IsResolved == true)
-                        {
-                            EnsureReleaseIsNotFake(remoteEpisode, resolution.Metadata);
-                        }
-                        else
-                        {
-                            if (context == MagnetDownloadContext.HttpRedirectToMagnet)
-                            {
-                                throw CreateRedirectInspectionFailure(remoteEpisode, indexer, resolution?.Reason, resolutionMagnet.AnnounceUrls.Count, resolutionStopwatch.ElapsedMilliseconds, resolution?.Diagnostics);
-                            }
-
-                            _logger.Debug("Magnet metadata for '{0}' was uninspectable ({1}); submitting original magnet", remoteEpisode.Release.Title, resolution?.Reason);
-                        }
-                    }
-                    else
-                    {
-                        if (context == MagnetDownloadContext.HttpRedirectToMagnet)
-                        {
-                            throw CreateRedirectInspectionFailure(remoteEpisode, indexer, MagnetMetadataUninspectableReason.NoAllowedTrackers, 0, 0);
-                        }
-
-                        _logger.Debug("Magnet metadata for '{0}' had no allowed HTTP/HTTPS trackers; submitting original magnet", remoteEpisode.Release.Title);
-                    }
+                    actualHash = AddFromMagnetLink(remoteEpisode, hash, magnetUrl);
+                }
+                catch (Exception ex) when (ex is not NotSupportedException)
+                {
+                    // NotSupportedException is the existing pre-submission capability contract.
+                    // Other failures may follow an accepted add with a lost acknowledgement.
+                    // ReleaseDownloadException also stops DownloadService cross-client fallback.
+                    throw new MagnetSubmissionUncertainException(remoteEpisode.Release, ex);
                 }
 
-                actualHash = AddFromMagnetLink(remoteEpisode, hash, magnetUrl);
+                diagnostics.Submission = TorrentGrabSubmission.Succeeded;
             }
 
             if (actualHash.IsNotNullOrWhiteSpace() && hash != actualHash)
@@ -337,47 +367,75 @@ namespace NzbDrone.Core.Download
                     remoteEpisode.Release.DownloadUrl);
             }
 
-            return actualHash;
+            return Task.FromResult(actualHash);
         }
 
-        private ReleaseDownloadException CreateRedirectInspectionFailure(RemoteEpisode remoteEpisode,
-            IIndexer indexer,
-            MagnetMetadataUninspectableReason? reason,
-            int permittedTrackerCount,
-            long elapsedMilliseconds,
-            MagnetMetadataDiagnostics diagnostics = null)
+        private static void ValidateTorrentUrl(RemoteEpisode remoteEpisode, string url)
         {
-            var category = reason?.ToString() ?? "Unspecified";
-            var indexerId = indexer?.Definition?.Id ?? remoteEpisode.Release.IndexerId;
-            var elapsedMs = (int)Math.Clamp(elapsedMilliseconds, 0L, int.MaxValue);
-            const string context = nameof(MagnetDownloadContext.HttpRedirectToMagnet);
-            var stages = diagnostics?.ToString() ?? "StageDiagnostics=Unavailable";
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new ReleaseDownloadException(remoteEpisode.Release, "Unsupported torrent URL scheme; nothing was submitted.");
+            }
 
-            _logger.Debug(
-                "Magnet metadata inspection rejected: Reason={Reason}; Context={Context}; IndexerId={IndexerId}; PermittedTrackerCount={PermittedTrackerCount}; ElapsedMs={ElapsedMs}; Stages={StageDiagnostics}.",
-                category,
-                context,
-                indexerId,
-                permittedTrackerCount,
-                elapsedMs,
-                stages);
-
-            return new ReleaseDownloadException(
-                remoteEpisode.Release,
-                "Magnet metadata could not be inspected after an HTTP redirect; the magnet was not submitted. Reason={0}; Context={1}; IndexerId={2}; PermittedTrackerCount={3}; ElapsedMs={4}; {5}.",
-                category,
-                context,
-                indexerId,
-                permittedTrackerCount,
-                elapsedMs,
-                stages);
+            RejectExecutableName(remoteEpisode, Uri.UnescapeDataString(uri.AbsolutePath));
         }
 
-        private void EnsureReleaseIsNotFake(RemoteEpisode remoteEpisode, byte[] torrentFile)
+        private static void RejectExecutableName(RemoteEpisode remoteEpisode, string name)
+        {
+            if (FakeReleaseInspector.IsDangerousReleaseTitle(name?.TrimEnd(' ', '.')))
+            {
+                throw new FakeReleaseException(
+                    remoteEpisode.Release,
+                    FakeReleaseRejectionReason.ExecutablePayload,
+                    "Executable download transport rejected; nothing was submitted.");
+            }
+        }
+
+        private static void ValidateTorrentResponse(RemoteEpisode remoteEpisode, HttpResponse response)
+        {
+            var contentType = response.Headers.GetSingleValue("Content-Type")?.Split(';')[0].Trim();
+            if (string.Equals(contentType, "application/x-msdownload", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(contentType, "application/x-msdos-program", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(contentType, "application/x-executable", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(contentType, "application/x-sh", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new FakeReleaseException(
+                    remoteEpisode.Release,
+                    FakeReleaseRejectionReason.ExecutablePayload,
+                    "Executable HTTP response rejected; nothing was submitted.");
+            }
+
+            var disposition = response.Headers.GetSingleValue("Content-Disposition");
+            if (disposition != null)
+            {
+                if (!ContentDispositionHeaderValue.TryParse(disposition, out var parsed))
+                {
+                    throw new ReleaseDownloadException(remoteEpisode.Release, "Invalid download filename header; nothing was submitted.");
+                }
+
+                RejectExecutableName(remoteEpisode, parsed.FileName?.Trim('"'));
+                RejectExecutableName(remoteEpisode, parsed.FileNameStar?.Trim('"'));
+            }
+
+            var data = response.ResponseData;
+            if (data?.Length >= 2 &&
+                ((data[0] == 0x4d && data[1] == 0x5a) ||
+                 (data[0] == 0x23 && data[1] == 0x21) ||
+                 (data.Length >= 4 && data[0] == 0x7f && data[1] == 0x45 && data[2] == 0x4c && data[3] == 0x46)))
+            {
+                throw new FakeReleaseException(
+                    remoteEpisode.Release,
+                    FakeReleaseRejectionReason.ExecutablePayload,
+                    "Executable HTTP payload rejected; nothing was submitted.");
+            }
+        }
+
+        private TorrentGrabInspection EnsureReleaseIsNotFake(RemoteEpisode remoteEpisode, byte[] torrentFile)
         {
             if (!_configService.EnableFakeReleaseProtection)
             {
-                return;
+                return TorrentGrabInspection.ProtectionDisabled;
             }
 
             TorrentContents contents;
@@ -392,13 +450,13 @@ namespace NzbDrone.Core.Download
                 // Inspection is a safety net, not a gate: let the grab proceed rather than
                 // blocking a release because we could not read its file list.
                 _logger.Warn(ex, "Unable to read contents of torrent for '{0}', fake-release inspection failed open", remoteEpisode.Release.Title);
-                return;
+                return TorrentGrabInspection.FailedOpenContents;
             }
 
             if (contents?.Files == null || contents.Files.Empty())
             {
                 _logger.Warn("Torrent contents for '{0}' were empty; fake-release inspection was not performed", remoteEpisode.Release.Title);
-                return;
+                return TorrentGrabInspection.FailedOpenContents;
             }
 
             var detection = _fakeReleaseInspector.Inspect(contents);
@@ -415,6 +473,8 @@ namespace NzbDrone.Core.Download
                     detection.Reason,
                     string.Format("Release rejected as fake: {0}", detection.Message));
             }
+
+            return TorrentGrabInspection.VerifiedClean;
         }
 
         private void EnsureReleaseTitleIsNotFake(RemoteEpisode remoteEpisode)

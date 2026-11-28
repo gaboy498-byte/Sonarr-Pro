@@ -12,8 +12,13 @@ using NLog;
 using NLog.Config;
 using NLog.Targets;
 using NUnit.Framework;
+using NzbDrone.Common.Instrumentation.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Download.MagnetMetadata;
+using NzbDrone.Core.IndexerSearch;
+using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.ProgressMessaging;
 
 namespace NzbDrone.Core.Test.Download.MagnetMetadata
 {
@@ -60,6 +65,45 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
                     return _engine;
                 }),
                 _slots);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task lifecycle_diagnostics_do_not_become_sidebar_progress_messages(bool timeout)
+        {
+            var queue = new Mock<IManageCommandQueue>();
+            var events = new Mock<IEventAggregator>();
+            var progress = new ProgressMessageTarget(events.Object, queue.Object);
+            _logs.Configuration.AddRule(LogLevel.Trace, LogLevel.Fatal, progress);
+            _logs.ReconfigExistingLoggers();
+            var logger = _logs.GetLogger("ResolverTiming");
+            var command = new CommandModel { Body = new EpisodeSearchCommand() };
+            ProgressMessageContext.CommandModel = command;
+            try
+            {
+                // Verify this is a live progress target before testing resolver logs.
+                logger.ProgressInfo("Searching for synthetic episodes");
+                queue.Verify(x => x.SetMessage(command, "Searching for synthetic episodes"), Times.Once());
+                queue.Invocations.Clear();
+                if (timeout)
+                {
+                    _engine.Download = _ => Task.FromException<ReadOnlyMemory<byte>>(new OperationCanceledException(Secret));
+                }
+
+                var result = await Resolver().ResolveAsync(Magnet(), CancellationToken.None);
+
+                result.IsResolved.Should().Be(!timeout);
+                var diagnostic = _target.Events.Single(x => x.Message.StartsWith("Magnet metadata resolution completed", StringComparison.Ordinal));
+                diagnostic.Properties["Stages"].Should().Be(result.Diagnostics.ToString());
+                diagnostic.FormattedMessage.Should().Contain("TrackerStats=Unavailable").And.Contain("Cleanup=Succeeded").And.NotContain(Secret);
+                diagnostic.Properties.Should().NotContainKey("Status");
+                queue.Verify(x => x.SetMessage(It.IsAny<CommandModel>(), It.IsAny<string>()), Times.Never());
+                events.Verify(x => x.PublishEvent(It.IsAny<CommandUpdatedEvent>()), Times.Once());
+            }
+            finally
+            {
+                ProgressMessageContext.CommandModel = null;
+            }
         }
 
         [Test]
@@ -205,7 +249,7 @@ namespace NzbDrone.Core.Test.Download.MagnetMetadata
             var subject = Resolver((_, _) => throw new AssertionException("Engine must not be created"));
             Assert.CatchAsync<OperationCanceledException>(() => subject.ResolveAsync(Magnet(), caller.Token));
             _slots.CurrentCount.Should().Be(2);
-            _target.Events.Last().Properties["Status"].Should().Be("Canceled");
+            _target.Events.Last().Properties["ResolutionStatus"].Should().Be("Canceled");
             _target.Events.Last().FormattedMessage.Should().Contain("CancellationStage=SlotWait").And.Contain("EngineInitMs=Unavailable");
         }
 
